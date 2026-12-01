@@ -20,3 +20,5 @@ mediawriter
 nemo
 nemo-fileroller
 cinnamon-translations
+# Otros
+earlyoom
