@@ -238,7 +238,7 @@ widget_order = [
 [dock]
 concave_edge_corners = false
 enabled = true
-launcher_custom_image = "/home/inhumano/Imágenes/Iconos/Scribbled-Fedora.png"
+launcher_custom_image = "/home/inhumano/Imágenes/Iconos/bazzitescribbled.png"
 launcher_position = "start"
 margin_edge = 5
 pinned = [
