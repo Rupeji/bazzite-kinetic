@@ -7,13 +7,13 @@ install -Dm755 /ctx/recursos/starship /usr/bin/starship
 # 2. Dotfiles en /etc/skel
 DIR_DOTFILES_ORIGEN="/ctx/dotfiles"
 if [ -d "$DIR_DOTFILES_ORIGEN" ]; then
-    mkdir -p /etc/skel/.config/{kitty,fish,kineticwe,noctalia-kwe,gtk-3.0,gtk-4.0,qt5ct,qt6ct}
-
+    mkdir -p /etc/skel/.config/{kitty,fish,kineticwe,noctalia-kwe,luciole,gtk-3.0,gtk-4.0,qt5ct,qt6ct}
+    
     [ -d "$DIR_DOTFILES_ORIGEN/kitty" ] && cp -r "$DIR_DOTFILES_ORIGEN/kitty/." /etc/skel/.config/kitty/
     [ -f "$DIR_DOTFILES_ORIGEN/fish/config.fish" ] && cp "$DIR_DOTFILES_ORIGEN/fish/config.fish" /etc/skel/.config/fish/config.fish
     [ -f "$DIR_DOTFILES_ORIGEN/starship/starship.toml" ] && cp "$DIR_DOTFILES_ORIGEN/starship/starship.toml" /etc/skel/.config/starship.toml
 
-    for dir in kineticwe noctalia-kwe gtk-3.0 gtk-4.0 qt5ct qt6ct; do
+    for dir in kineticwe noctalia-kwe luciole gtk-3.0 gtk-4.0 qt5ct qt6ct; do
         if [ -d "$DIR_DOTFILES_ORIGEN/$dir" ]; then
             cp -r "$DIR_DOTFILES_ORIGEN/$dir/." "/etc/skel/.config/$dir/"
         fi
