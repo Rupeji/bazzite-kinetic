@@ -13,7 +13,7 @@ abbr -a actualizar-flatpak 'flatpak update -y'
 abbr -a limpieza           'flatpak uninstall --unused -y && sudo rpm-ostree cleanup -m'
 abbr -a actualizar-sistema 'sudo rpm-ostree upgrade'
 abbr -a reparar 'sudo rpm-ostree cleanup --repomd'
-abbr -a actualizar-todo    'topgrade'
+abbr -a actualizar-todo    'ujust update'
 
 # Función para listar los comandos personalizados
 function comandos --description "Muestra la lista de alias personalizados y su explicación"
