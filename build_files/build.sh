@@ -3,6 +3,7 @@ set -ouex pipefail
 
 # 1. Repositorio COPR de KineticWE y caché única
 dnf5 copr enable -y theblackdon/kwee
+dnf5 copr enable -y lemmy/favorites
 dnf5 makecache --refresh
 
 # Instalar paquetes de idioma antes de purgar glibc-all-langpacks
