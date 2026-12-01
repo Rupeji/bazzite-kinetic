@@ -140,20 +140,10 @@ find /usr/share/locale/ -maxdepth 1 -type d ! -name 'locale' ! -name 'es' ! -nam
 # =====================================================================
 echo "Aplicando optimizaciones gaming universales compatibles con Bazzite..."
 
-# Módulos del kernel necesarios antes de aplicar sysctl / Proton NTSYNC
-mkdir -p /etc/modules-load.d
-cat << 'EOF' > /etc/modules-load.d/99-gaming-kinetic.conf
-tcp_bbr
-sch_fq
-ntsync
-EOF
-
-# Red (BBR + FQ), Watchdog desactivado, Split-lock mitigation off y max_map_count
+# Red (BBR + FQ) y Watchdog desactivado (sin pisar sysctls nativos de Bazzite)
 mkdir -p /etc/sysctl.d
 cat << 'EOF' > /etc/sysctl.d/99-gaming-kinetic.conf
 kernel.nmi_watchdog = 0
-kernel.split_lock_mitigate = 0
-vm.max_map_count = 2147483642
 net.core.default_qdisc = fq
 net.ipv4.tcp_congestion_control = bbr
 net.core.netdev_max_backlog = 16384
@@ -161,27 +151,11 @@ net.ipv4.tcp_fastopen = 3
 EOF
 
 # Planificadores de E/S óptimos por tipo de disco (NVMe=none, SSD=mq-deadline, HDD=bfq)
-# y permisos de baja latencia para CPU DMA Latency + NTSYNC
 mkdir -p /etc/udev/rules.d
 cat << 'EOF' > /etc/udev/rules.d/60-ioschedulers.rules
 ACTION=="add|change", KERNEL=="nvme[0-9]*n[0-9]*", ATTR{queue/scheduler}="none"
 ACTION=="add|change", KERNEL=="sd[a-z]*|mmcblk[0-9]*", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="mq-deadline"
 ACTION=="add|change", KERNEL=="sd[a-z]*", ATTR{queue/rotational}=="1", ATTR{queue/scheduler}="bfq"
-EOF
-
-cat << 'EOF' > /etc/udev/rules.d/99-gaming-latency.rules
-DEVPATH=="/devices/virtual/misc/cpu_dma_latency", MODE="0660", TAG+="uaccess"
-KERNEL=="ntsync", MODE="0666"
-EOF
-
-# Límites de descriptores de archivos y prioridad en tiempo real para audio/juegos/emuladores
-mkdir -p /etc/security/limits.d
-cat << 'EOF' > /etc/security/limits.d/99-gaming-limits.conf
-* soft nofile 524288
-* hard nofile 524288
-@wheel - rtprio 95
-@wheel - nice -10
-@wheel - memlock unlimited
 EOF
 
 # Caché de shaders ampliada para AMD/Intel (Mesa) y NVIDIA (sin limpieza prematura)
@@ -227,7 +201,6 @@ EOF
 systemctl enable scx_loader.service || true
 
 # Helper universal para Steam/Lutris/Heroic: game-perf %command%
-# Sostiene el perfil 'performance' vía D-Bus de tuned-ppd y fija cpu_dma_latency=0 mientras dura el juego
 cat << 'EOF' > /usr/bin/game-perf
 #!/usr/bin/env python3
 import os
@@ -339,7 +312,6 @@ chmod 755 /usr/bin/game-perf
 # Deshabilitar servicios innecesarios (avahi se mantiene activo para Bambu Studio en LAN)
 systemctl disable iscsi-onboot.service iscsi-starter.service 2>/dev/null || true
 systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
-
 # =====================================================================
 # Adaptar rutas de dotfiles (/home/inhumano -> $HOME real) por usuario
 # =====================================================================
