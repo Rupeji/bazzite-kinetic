@@ -33,6 +33,7 @@ remove:
   - kfind
   - kwrite
   - konsole
+  - kate
 
   # ROM Properties & MariaDB
   - rom-properties
