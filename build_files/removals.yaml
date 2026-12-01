@@ -53,7 +53,7 @@ remove:
   - kdeconnectd
   - kde-connect-libs
   # ROM Properties
-  - rom-propertiesi
+  - rom-properties
   - rom-properties-common
   - rom-properties-kf6
   - rom-properties-utils
