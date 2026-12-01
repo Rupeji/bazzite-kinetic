@@ -192,6 +192,49 @@ chmod 755 /usr/local/bin/game-perf
 systemctl disable iscsi-onboot.service iscsi-starter.service 2>/dev/null || true
 systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
 
+# =====================================================================
+# Adaptar rutas de dotfiles (/home/inhumano -> $HOME real) por usuario
+# =====================================================================
+cat << 'EOF' > /usr/libexec/bazzite-kinetic-user-init
+#!/usr/bin/env bash
+set -euo pipefail
+
+MARKER="$HOME/.local/state/bazzite-kinetic-user-init.done"
+[ -f "$MARKER" ] && exit 0
+
+for cfg in \
+    "$HOME/.config/noctalia-kwe/noctalia-config.toml" \
+    "$HOME/.config/qt5ct/qt5ct.conf" \
+    "$HOME/.config/qt6ct/qt6ct.conf"; do
+    if [ -f "$cfg" ]; then
+        sed -i "s|/home/inhumano|$HOME|g" "$cfg"
+    fi
+done
+
+mkdir -p "$(dirname "$MARKER")"
+touch "$MARKER"
+EOF
+chmod 755 /usr/libexec/bazzite-kinetic-user-init
+
+mkdir -p /usr/lib/systemd/user /etc/systemd/user/default.target.wants
+cat << 'EOF' > /usr/lib/systemd/user/bazzite-kinetic-user-init.service
+[Unit]
+Description=Adaptar rutas de dotfiles de Bazzite Kinetic al usuario actual
+ConditionPathExists=!%h/.local/state/bazzite-kinetic-user-init.done
+Before=graphical-session-pre.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/bazzite-kinetic-user-init
+RemainAfterExit=yes
+
+[Install]
+WantedBy=default.target
+EOF
+
+ln -sf /usr/lib/systemd/user/bazzite-kinetic-user-init.service \
+       /etc/systemd/user/default.target.wants/bazzite-kinetic-user-init.service
+
 # 7. Greeter (greetd + noctalia-greeter)
 install -Dm644 /ctx/bazzite-kinetic-tmpfiles.conf /usr/lib/tmpfiles.d/bazzite-kinetic-tmpfiles.conf
 install -Dm644 /ctx/config.toml /etc/greetd/config.toml
