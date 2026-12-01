@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -ouex pipefail
 
-# 1. Repositorio COPR de KineticWE y caché única
+# 1. Repositorios COPR (KineticWE y Luciole) y caché única
 dnf5 copr enable -y theblackdon/kwee
 dnf5 copr enable -y lemmy/favorites
 dnf5 makecache --refresh
@@ -95,17 +95,18 @@ EOF
 ln -sf /usr/lib/systemd/system/kineticos-flatpak-installations.service \
        /etc/systemd/system/multi-user.target.wants/kineticos-flatpak-installations.service
 
-# 6. Shell, servicios, Nemo->Kitty, idioma, teclado y hostname
+# 6. Shell, servicios, Luciole por defecto, idioma, teclado y hostname
 sed -i 's|^SHELL=.*|SHELL=/usr/bin/fish|' /etc/default/useradd
 mkdir -p /etc/systemd/system/sockets.target.wants
 ln -sf /usr/lib/systemd/system/podman.socket /etc/systemd/system/sockets.target.wants/podman.socket
 
-mkdir -p /usr/share/glib-2.0/schemas/
-cat << 'EOF' > /usr/share/glib-2.0/schemas/99-nemo-kitty.gschema.override
-[org.cinnamon.desktop.default-applications.terminal]
-exec='kitty'
+# Asociar carpetas (inode/directory) a Luciole por defecto en todo el sistema
+mkdir -p /etc/xdg
+cat << 'EOF' > /etc/xdg/mimeapps.list
+[Default Applications]
+inode/directory=dev.noctalia.luciole.desktop
 EOF
-glib-compile-schemas /usr/share/glib-2.0/schemas/
+chmod 644 /etc/xdg/mimeapps.list
 
 echo 'LANG=es_ES.UTF-8' > /etc/locale.conf
 chmod 644 /etc/locale.conf
@@ -179,80 +180,4 @@ default_mode = "Gaming"
 EOF
 systemctl enable scx_loader.service || true
 
-# Helper universal para Steam: game-perf %command%
-cat << 'EOF' > /usr/local/bin/game-perf
-#!/usr/bin/env bash
-if command -v powerprofilesctl &>/dev/null; then
-    PREV_PROFILE=$(powerprofilesctl get 2>/dev/null || echo "balanced")
-    powerprofilesctl set performance 2>/dev/null || true
-    trap 'powerprofilesctl set "$PREV_PROFILE" 2>/dev/null || true' EXIT
-fi
-
-if command -v gamemoderun &>/dev/null; then
-    exec gamemoderun "$@"
-else
-    exec "$@"
-fi
-EOF
-chmod 755 /usr/local/bin/game-perf
-
-# Deshabilitar servicios innecesarios (avahi se mantiene activo para Bambu Studio en LAN)
-systemctl disable iscsi-onboot.service iscsi-starter.service 2>/dev/null || true
-systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
-
-# =====================================================================
-# Adaptar rutas de dotfiles (/home/inhumano -> $HOME real) por usuario
-# =====================================================================
-cat << 'EOF' > /usr/libexec/bazzite-kinetic-user-init
-#!/usr/bin/env bash
-set -euo pipefail
-
-MARKER="$HOME/.local/state/bazzite-kinetic-user-init.done"
-[ -f "$MARKER" ] && exit 0
-
-for cfg in \
-    "$HOME/.config/noctalia-kwe/noctalia-config.toml" \
-    "$HOME/.config/qt5ct/qt5ct.conf" \
-    "$HOME/.config/qt6ct/qt6ct.conf"; do
-    if [ -f "$cfg" ]; then
-        sed -i "s|/home/inhumano|$HOME|g" "$cfg"
-    fi
-done
-
-mkdir -p "$(dirname "$MARKER")"
-touch "$MARKER"
-EOF
-chmod 755 /usr/libexec/bazzite-kinetic-user-init
-
-mkdir -p /usr/lib/systemd/user /etc/systemd/user/default.target.wants
-cat << 'EOF' > /usr/lib/systemd/user/bazzite-kinetic-user-init.service
-[Unit]
-Description=Adaptar rutas de dotfiles de Bazzite Kinetic al usuario actual
-ConditionPathExists=!%h/.local/state/bazzite-kinetic-user-init.done
-Before=graphical-session-pre.target
-
-[Service]
-Type=oneshot
-ExecStart=/usr/libexec/bazzite-kinetic-user-init
-RemainAfterExit=yes
-
-[Install]
-WantedBy=default.target
-EOF
-
-ln -sf /usr/lib/systemd/user/bazzite-kinetic-user-init.service \
-       /etc/systemd/user/default.target.wants/bazzite-kinetic-user-init.service
-
-# 7. Greeter (greetd + noctalia-greeter)
-install -Dm644 /ctx/bazzite-kinetic-tmpfiles.conf /usr/lib/tmpfiles.d/bazzite-kinetic-tmpfiles.conf
-install -Dm644 /ctx/config.toml /etc/greetd/config.toml
-semanage fcontext -a -t xdm_var_lib_t '/var/lib/noctalia-greeter(/.*)?' || true
-
-systemctl disable sddm.service || true
-systemctl disable plasmalogin.service || true
-systemctl enable greetd.service
-systemctl set-default graphical.target
-
-# 8. Limpieza final para bootc
-dnf5 clean all
-rm -rf /var/cache/dnf /var/cache/yum /run/dnf /run/selinux-policy /tmp/* /var/tmp/* /var/lib/dnf/repos
+# Helper universal para Steam: game-
