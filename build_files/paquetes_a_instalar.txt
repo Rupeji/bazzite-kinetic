@@ -4,12 +4,17 @@
 kineticwe
 kineticwe-greeter
 
+# TEMAS QT
+qt5ct
+qt6ct
+
 # APLICACIONES
 firefox
 kitty
 loupe
 gnome-text-editor
 mediawriter
+7zip
 
 # Nemo y sus cosas
 nemo
