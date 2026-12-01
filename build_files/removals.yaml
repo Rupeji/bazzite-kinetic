@@ -233,15 +233,6 @@ remove:
   - ibus-gtk4
   - ibus-libs
   # ---------------------------------------------------------------
-  # Flatpaks heredados de Bazzite eliminados en origen
-  # ---------------------------------------------------------------
-  - io.github.DenysMb.Kontainer
-  - com.github.Matoking.protontricks
-  - org.kde.kcalc
-  - org.kde.okular
-  - org.mozilla.firefox
-  - org.kde.haruna
-  - org.kde.gwenview
-  - org.gnome.Firmware
   # Quitar el gestor de Aplicaciones Web heredado
+  # ---------------------------------------------------------------
   - webapp-manager-master.mint22
