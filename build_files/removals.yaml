@@ -1,238 +1,87 @@
 description: Remove Bazzite gaming apps, KDE desktop, and unwanted packages
 remove:
-  # Bazzite gaming apps (not needed for KineticWE)
+  # Bazzite gaming & Android apps
   - lutris
-  - waydroid
-  - waydroid-selinux
-  # On the NVIDIA base image waydroid-nvidia ships its own copies of the
-  # waydroid files/launcher, so removing waydroid alone leaves them behind.
   - waydroid-nvidia
   - waydroid-nvidia-selinux
   - input-remapper
   - cardwire
-  # Terra-stuff
-  #- terra-mangohud
+
   # Bazzite-specific tools
-  #- uupd
-  #- topgrade
   - bazzite-portal
   - bazzite-updater
-  # Microsoft Edit (TUI text editor)
-  - msedit
-  # Fcitx 5 input method stack
-  - fcitx5
-  - fcitx5-chewing
-  - fcitx5-chinese-addons
-  - fcitx5-chinese-addons-data
-  - fcitx5-configtool
-  - fcitx5-data
-  - fcitx5-gtk
-  - fcitx5-gtk3
-  - fcitx5-gtk4
-  - fcitx5-hangul
-  - fcitx5-libs
-  - fcitx5-libthai
-  - fcitx5-lua
-  - fcitx5-m17n
-  - fcitx5-mozc
-  - fcitx5-qt
-  - fcitx5-qt-libfcitx5qt6widgets
-  - fcitx5-qt-libfcitx5qtdbus
-  - fcitx5-qt-qt6gui
-  - fcitx5-qt5
-  - fcitx5-qt6
-  - fcitx5-sayura
-  - fcitx5-table-extra
-  - fcitx5-unikey
-  - kcm-fcitx5
-  # Bazaar storefront + KRunner plugin
   - bazaar
   - krunner-bazaar
-  # KDE Connect
+  - msedit
+  - webapp-manager-master.mint22
+
+  # KDE Plasma Desktop & Apps (replaced by KineticWE)
+  - plasma-desktop
+  - plasma-workspace
+  - kwin
+  - plasma-systemmonitor
+  - plasma-browser-integration
+  - plasma-pa
+  - plasma-breeze
+  - plasma-systemsettings
   - kde-connect
   - kdeconnectd
   - kde-connect-libs
-  # ROM Properties
-  - rom-properties
-  - rom-properties-common
-  - rom-properties-kf6
-  - rom-properties-utils
-  # Mariadb (not needed)
-  - mariadb
-  - mariadb-server
-  - mariadb-common
-  - mariadb-errmsg
-  - mariadb-connector-c
-  - mariadb-connector-c-config
-  - mariadb-backup
-  - mariadb-cracklib-password-check
-  - mariadb-gssapi-server
-  # KDE Plasma Desktop (replaced by KineticWE)
-  - plasma-desktop
-  - plasma-workspace
-  - plasma-shell
-  - plasma-kwin_x11
-  - kwin
-  - kwin-x11
-  - kwin-wayland
-  - plasma-systemmonitor
-  - plasma-nano
-  - plasma-bigscreen
-  - plasma-browser-integration
-  - plasma-discover
-  - plasma-discover-flatpak
-  - plasma-pass
-  - plasma-pa
-  - plasma-desktoptheme
-  # `sddm` is deliberately NOT listed for removal: dnf drags it out as a
-  # dependent anyway (via `sddm-kcm`, and orphan cleanup), so the desktop
-  # variants still lose it, but the Steam Deck variant can reinstall it cleanly.
-  # Listing it here would make dcli-bootc's package verification fail on the
-  # deck build, which legitimately needs SDDM present.
-  - sddm-kcm
-  # KDE Apps (not needed)
   - ark
-  - gwenview
-  - elisa
-  - okular
-  - kcalc
-  - kontainer
-  - spectacle
-  - kalarm
-  - kolourpaint
-  - krecorder
-  - kmail
-  - neochat
-  # Optional KDE apps: removed from the image by default, but NOT dnf-excluded.
-  # Users can add any of them back at runtime with `sudo kinpkg install <pkg>`;
-  # the overlay records them and they survive image updates. Keep these out of
-  # `kineticwe.yaml`/other enabled modules, or the build will reinstall them.
-  # (konsole is deliberately not listed here: kineticwe keeps it installed.)
   - krfb
   - krdc
   - kfind
   - kwrite
-  # KDE Settings Modules
-  - kcmshell
-  - plasma-systemsettings
-  # Breeze theme (KineticWE has its own)
-  - plasma-breeze
-  - breeze-gtk
-  # ---------------------------------------------------------------
-  # Purgas optimizadas personalizadas
-  # ---------------------------------------------------------------
   - konsole
+
+  # ROM Properties & MariaDB
+  - rom-properties
+  - rom-properties-common
+  - rom-properties-kf6
+  - rom-properties-utils
+  - mariadb
+  - mariadb-server
+
+  # Idiomas extra e IBus (solo usamos es/en)
   - glibc-all-langpacks
-    # ---------------------------------------------------------------
-  # Intel: GPU, media and compute (useless with an AMD GPU)
-  # ---------------------------------------------------------------
-  - intel-gmmlib
+  - ibus
+
+  # Intel GPU, media, compute & power (no necesarios en AMD/NVIDIA)
   - intel-igc
-  - intel-igc-libs
   - intel-mediasdk
   - intel-opencl
-  - intel-opencl-clang
   - intel-vaapi-driver
   - intel-vpl-gpu-rt
   - libva-intel-media-driver
-
-  # ---------------------------------------------------------------
-  # Intel: power management and CPU microcode
-  # ---------------------------------------------------------------
   - intel-lpmd
-  #- microcode_ctl  <-- MANTÉNLO COMENTADO (NO LO QUITES) SI USAS AMD
   - thermald
-
-  # ---------------------------------------------------------------
-  # Intel firmware (no sound)
-  # ---------------------------------------------------------------
   - intel-gpu-firmware
   - intel-npu-firmware
   - intel-vsc-firmware
 
-
-  # ---------------------------------------------------------------
-  # Printing
-  # ---------------------------------------------------------------
-  - bluez-cups
-  - braille-printer-app
-  - c2esp
+  # Impresión y escáneres
   - cups
   - cups-browsed
-  - cups-client
-  - cups-filters
-  - cups-filters-driverless
-  - cups-ipptool
+  - braille-printer-app
+  - c2esp
   - dymo-cups-drivers
   - ghostscript
-  - ghostscript-tools-fontutils
-  - ghostscript-tools-printing
   - gutenprint
   - gutenprint-cups
-  - gutenprint-libs
   - hplip
-  - hplip-common
-  - hplip-libs
   - ipp-usb
-  - libcupsfilters
-  - libieee1284
-  - libppd
-  - libsane-airscan
-  - libsane-hpaio
   - mpage
   - paps
   - plasma-print-manager
-  - plasma-print-manager-libs
   - printer-driver-brlaser
   - ptouch-driver
-  - python3-cups
-  - sane-airscan
   - sane-backends
-  - sane-backends-drivers-cameras
-  - sane-backends-drivers-scanners
-  - sane-backends-libs
   - splix
-  - system-config-printer-libs
-  - system-config-printer-udev
   - uld
 
-  # ---------------------------------------------------------------
-  # Firmwares redundantes de Red y Conectividad (No afectan a Ethernet/Wi-Fi estándar)
-  # ---------------------------------------------------------------
-  #- b43-openfwwf              # Firmware para tarjetas Broadcom viejas de portátiles
-  #- qcom-firmware-native      # Firmwares nativos para SoCs Qualcomm
-  
-  # ---------------------------------------------------------------
-  # Soporte de Escáneres y Dispositivos Biométricos
-  # ---------------------------------------------------------------
-  - fprintd                   # Demonio de lectura de huellas dactilares
-  - fprintd-pam               # Integración de huellas con PAM (No lo necesitas en Desktop)
-  - libfprint                 # Librería base de huellas
-  
-  # ---------------------------------------------------------------
-  # Herramientas de Accesibilidad Visual (A menos que uses lector de pantalla)
-  # ---------------------------------------------------------------
-  - espeak-ng                 # Sintetizador de voz por software
-  - espeak-ng-data            # Datos de voz de espeak
-  - orca                      # Lector de pantalla de GNOME
-  - brltty                    # Soporte para pantallas Braille
-  
-  # ---------------------------------------------------------------
-  # Servicios en segundo plano e informes redundantes de Fedora
-  # ---------------------------------------------------------------
-  - fedora-ea-notification    # Notificaciones de versiones Alfa/Beta de Fedora
-  - abrt                      # Gestor automático de informes de fallos (Suele consumir mucha RAM y disco)
-  - abrt-cli
-  - abrt-libs
-  # ---------------------------------------------------------------
-  # Eliminar pila de entrada IBus redundante (Solo usas es/en)
-  # ---------------------------------------------------------------
-  - ibus
-  - ibus-chewing
-  - ibus-gtk3
-  - ibus-gtk4
-  - ibus-libs
-  # ---------------------------------------------------------------
-  # Quitar el gestor de Aplicaciones Web heredado
-  # ---------------------------------------------------------------
-  - webapp-manager-master.mint22
+  # Biometría y accesibilidad
+  - fprintd
+  - fprintd-pam
+  - espeak-ng
+  - orca
+  - brltty
