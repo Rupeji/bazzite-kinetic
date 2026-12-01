@@ -180,13 +180,13 @@ EOF
 systemctl enable scx_loader.service || true
 
 # Helper para usar modo rendimiento en Steam: game-perf %command%
-cat << 'EOF' > /usr/local/bin/game-perf
+cat << 'EOF' > /usr/bin/game-perf
 #!/usr/bin/env bash
 tuned-adm profile throughput-performance-bazzite >/dev/null 2>&1 || true
 trap 'tuned-adm profile balanced-bazzite >/dev/null 2>&1 || true' EXIT
 "$@"
 EOF
-chmod 755 /usr/local/bin/game-perf
+chmod 755 /usr/bin/game-perf
 
 # Deshabilitar servicios innecesarios (dejamos avahi activo por Bambu Studio en LAN)
 systemctl disable iscsi-onboot.service iscsi-starter.service 2>/dev/null || true
