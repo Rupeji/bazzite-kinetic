@@ -7,11 +7,13 @@ on:
   schedule:
     # 7:40 AM UTC equivale a las 8:40 AM en España (Horario de invierno)
     - cron: '40 7 * * 6'
-  push:
+push:
     branches:
       - main
     paths-ignore:
       - '**/README.md'
+      - 'LICENSE'
+      - '.gitignore'
   workflow_dispatch:
   repository_dispatch:
     types: [custom_trigger]
