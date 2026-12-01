@@ -11,12 +11,11 @@ qt6ct
 # APLICACIONES
 firefox
 kitty
+luciole-git
+gvfs
+gvfs-smb
+poppler-utils
 loupe
 gnome-text-editor
 mediawriter
 7zip
-
-# Nemo y sus cosas
-nemo
-nemo-fileroller
-cinnamon-translations
