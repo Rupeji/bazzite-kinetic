@@ -3,11 +3,11 @@
 # keybinds categories; chords live in keybinds.kwe and the daemon.
 [applications]
 kitty=kitty
-nemo=Archivos
+dev.noctalia.luciole=Archivos
 org.kde.spectacle=Spectacle
 org.mozilla.firefox=Firefox
 [applications:exec]
 kitty=kitty
-nemo=nemo
+dev.noctalia.luciole=luciole
 org.kde.spectacle=/usr/bin/spectacle
 org.mozilla.firefox=firefox
