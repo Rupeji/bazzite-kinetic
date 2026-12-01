@@ -10,7 +10,7 @@ _k_friendly_name=Keyboard Layout Switcher
 [applications]
 _k_friendly_name=Applications
 kitty=Meta+T,none,kitty
-nemo=Meta+E,none,Archivos
+dev.noctalia.luciole=Meta+E,none,Archivos
 org.kde.spectacle=Print,none,Spectacle
 org.mozilla.firefox=Ctrl+B,none,Firefox
 
