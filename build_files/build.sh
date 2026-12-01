@@ -140,18 +140,64 @@ find /usr/share/locale/ -maxdepth 1 -type d ! -name 'locale' ! -name 'es' ! -nam
 # =====================================================================
 echo "Aplicando optimizaciones gaming universales compatibles con Bazzite..."
 
-# Red (BBR + FQ para menor latencia) y Watchdog desactivado
+# Módulos del kernel necesarios antes de aplicar sysctl / Proton NTSYNC
+mkdir -p /etc/modules-load.d
+cat << 'EOF' > /etc/modules-load.d/99-gaming-kinetic.conf
+tcp_bbr
+sch_fq
+ntsync
+EOF
+
+# Red (BBR + FQ), Watchdog desactivado, Split-lock mitigation off y max_map_count
 mkdir -p /etc/sysctl.d
 cat << 'EOF' > /etc/sysctl.d/99-gaming-kinetic.conf
 kernel.nmi_watchdog = 0
+kernel.split_lock_mitigate = 0
+vm.max_map_count = 2147483642
 net.core.default_qdisc = fq
 net.ipv4.tcp_congestion_control = bbr
+net.core.netdev_max_backlog = 16384
+net.ipv4.tcp_fastopen = 3
 EOF
 
-# Caché de shaders ampliada a 10GB para GPUs AMD/Intel (Mesa) sin afectar a NVIDIA
+# Planificadores de E/S óptimos por tipo de disco (NVMe=none, SSD=mq-deadline, HDD=bfq)
+# y permisos de baja latencia para CPU DMA Latency + NTSYNC
+mkdir -p /etc/udev/rules.d
+cat << 'EOF' > /etc/udev/rules.d/60-ioschedulers.rules
+ACTION=="add|change", KERNEL=="nvme[0-9]*n[0-9]*", ATTR{queue/scheduler}="none"
+ACTION=="add|change", KERNEL=="sd[a-z]*|mmcblk[0-9]*", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="mq-deadline"
+ACTION=="add|change", KERNEL=="sd[a-z]*", ATTR{queue/rotational}=="1", ATTR{queue/scheduler}="bfq"
+EOF
+
+cat << 'EOF' > /etc/udev/rules.d/99-gaming-latency.rules
+DEVPATH=="/devices/virtual/misc/cpu_dma_latency", MODE="0660", TAG+="uaccess"
+KERNEL=="ntsync", MODE="0666"
+EOF
+
+# Límites de descriptores de archivos y prioridad en tiempo real para audio/juegos/emuladores
+mkdir -p /etc/security/limits.d
+cat << 'EOF' > /etc/security/limits.d/99-gaming-limits.conf
+* soft nofile 524288
+* hard nofile 524288
+@wheel - rtprio 95
+@wheel - nice -10
+@wheel - memlock unlimited
+EOF
+
+# Caché de shaders ampliada para AMD/Intel (Mesa) y NVIDIA (sin limpieza prematura)
 mkdir -p /etc/environment.d
 cat << 'EOF' > /etc/environment.d/90-gaming-shaders.conf
-MESA_SHADER_CACHE_MAX_SIZE=10G
+MESA_SHADER_CACHE_MAX_SIZE=12G
+__GL_SHADER_DISK_CACHE=1
+__GL_SHADER_DISK_CACHE_SIZE=10737418240
+__GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1
+EOF
+
+# Desactivar ahorro de energía en Wi-Fi para evitar picos de latencia en partidas online
+mkdir -p /etc/NetworkManager/conf.d
+cat << 'EOF' > /etc/NetworkManager/conf.d/99-wifi-powersave.conf
+[connection]
+wifi.powersave = 2
 EOF
 
 # THP en modo madvise (beneficia juegos pesados y emuladores en cualquier hardware)
@@ -180,20 +226,113 @@ default_mode = "Gaming"
 EOF
 systemctl enable scx_loader.service || true
 
-# Helper universal para Steam: game-perf %command%
+# Helper universal para Steam/Lutris/Heroic: game-perf %command%
+# Sostiene el perfil 'performance' vía D-Bus de tuned-ppd y fija cpu_dma_latency=0 mientras dura el juego
 cat << 'EOF' > /usr/bin/game-perf
-#!/usr/bin/env bash
-if command -v powerprofilesctl &>/dev/null; then
-    PREV_PROFILE=$(powerprofilesctl get 2>/dev/null || echo "balanced")
-    powerprofilesctl set performance 2>/dev/null || true
-    trap 'powerprofilesctl set "$PREV_PROFILE" 2>/dev/null || true' EXIT
-fi
+#!/usr/bin/env python3
+import os
+import shutil
+import signal
+import struct
+import subprocess
+import sys
 
-if command -v gamemoderun &>/dev/null; then
-    gamemoderun "$@"
-else
-    "$@"
-fi
+
+def hold_power_profile():
+    try:
+        from gi.repository import Gio, GLib
+
+        bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+        for name, path in (
+            ("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles"),
+            ("net.hadess.PowerProfiles", "/net/hadess/PowerProfiles"),
+        ):
+            try:
+                res = bus.call_sync(
+                    name,
+                    path,
+                    name,
+                    "HoldProfile",
+                    GLib.Variant("(sss)", ("performance", "Gaming via game-perf", "game-perf")),
+                    GLib.VariantType("(u)"),
+                    Gio.DBusCallFlags.NONE,
+                    2000,
+                    None,
+                )
+                cookie = res.unpack()[0]
+                return bus, name, path, cookie
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return None
+
+
+def release_power_profile(hold):
+    if not hold:
+        return
+    bus, name, path, cookie = hold
+    try:
+        from gi.repository import Gio, GLib
+
+        bus.call_sync(
+            name,
+            path,
+            name,
+            "ReleaseProfile",
+            GLib.Variant("(u)", (cookie,)),
+            None,
+            Gio.DBusCallFlags.NONE,
+            2000,
+            None,
+        )
+    except Exception:
+        pass
+
+
+def open_dma_latency():
+    try:
+        fd = os.open("/dev/cpu_dma_latency", os.O_WRONLY)
+        os.write(fd, struct.pack("i", 0))
+        return fd
+    except OSError:
+        return None
+
+
+def main():
+    if len(sys.argv) < 2:
+        print("Uso: game-perf <comando> [args...]", file=sys.stderr)
+        sys.exit(1)
+
+    cmd = sys.argv[1:]
+    if shutil.which("gamemoderun"):
+        cmd = ["gamemoderun", *cmd]
+
+    hold = hold_power_profile()
+    dma_fd = open_dma_latency()
+    proc = None
+
+    def handle_signal(signum, _frame):
+        if proc and proc.poll() is None:
+            proc.send_signal(signum)
+
+    signal.signal(signal.SIGTERM, handle_signal)
+    signal.signal(signal.SIGHUP, handle_signal)
+
+    try:
+        proc = subprocess.Popen(cmd)
+        sys.exit(proc.wait())
+    finally:
+        if dma_fd is not None:
+            try:
+                os.close(dma_fd)
+            except OSError:
+                pass
+        release_power_profile(hold)
+
+
+if __name__ == "__main__":
+    main()
 EOF
 chmod 755 /usr/bin/game-perf
 
