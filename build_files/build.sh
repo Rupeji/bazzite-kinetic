@@ -134,26 +134,25 @@ find /usr/share/hunspell/ -type f ! -name '*es*' ! -name '*en*' -delete 2>/dev/n
 find /usr/share/locale/ -maxdepth 1 -type d ! -name 'locale' ! -name 'es' ! -name 'es_ES' ! -name 'en' ! -name 'en_US' ! -name 'en_GB' -exec rm -rf {} + 2>/dev/null || true
 
 # =====================================================================
-# 6.1 Optimizaciones Gaming portadas de Fedora2.sh (compatibles Bazzite)
+# 6.1 Optimizaciones Gaming Universales (AMD / NVIDIA / Cualquier RAM)
 # =====================================================================
-echo "Aplicando optimizaciones gaming compatibles con Bazzite..."
+echo "Aplicando optimizaciones gaming universales compatibles con Bazzite..."
 
-# ZRAM a 16GB (zstd) y servicio earlyoom (si añades earlyoom a paquetes_a_instalar.txt)
-mkdir -p /etc/systemd
-cat << 'EOF' > /etc/systemd/zram-generator.conf
-[zram0]
-zram-size = min(ram, 16384)
-compression-algorithm = zstd
-EOF
-systemctl enable earlyoom.service || true
-
-# Watchdog desactivado (Bazzite ya fija vm.max_map_count y vm.swappiness=180)
+# Red (BBR + FQ para menor latencia) y Watchdog desactivado
 mkdir -p /etc/sysctl.d
 cat << 'EOF' > /etc/sysctl.d/99-gaming-kinetic.conf
 kernel.nmi_watchdog = 0
+net.core.default_qdisc = fq
+net.ipv4.tcp_congestion_control = bbr
 EOF
 
-# THP en modo madvise
+# Caché de shaders ampliada a 10GB para GPUs AMD/Intel (Mesa) sin afectar a NVIDIA
+mkdir -p /etc/environment.d
+cat << 'EOF' > /etc/environment.d/90-gaming-shaders.conf
+MESA_SHADER_CACHE_MAX_SIZE=10G
+EOF
+
+# THP en modo madvise (beneficia juegos pesados y emuladores en cualquier hardware)
 cat << 'EOF' > /usr/lib/systemd/system/thp-tweaks.service
 [Unit]
 Description=Transparent Hugepage tweaks (madvise mode)
@@ -171,7 +170,7 @@ WantedBy=multi-user.target
 EOF
 systemctl enable thp-tweaks.service
 
-# Scheduler sched_ext (scx_loader ya viene preinstalado en Bazzite)
+# Scheduler sched_ext (scx_lavd en modo Gaming: funciona en AMD e Intel)
 mkdir -p /etc/scx_loader
 cat << 'EOF' > /etc/scx_loader/config.toml
 default_sched = "scx_lavd"
@@ -179,16 +178,24 @@ default_mode = "Gaming"
 EOF
 systemctl enable scx_loader.service || true
 
-# Helper para usar modo rendimiento en Steam: game-perf %command%
-cat << 'EOF' > /usr/bin/game-perf
+# Helper universal para Steam: game-perf %command%
+cat << 'EOF' > /usr/local/bin/game-perf
 #!/usr/bin/env bash
-tuned-adm profile throughput-performance-bazzite >/dev/null 2>&1 || true
-trap 'tuned-adm profile balanced-bazzite >/dev/null 2>&1 || true' EXIT
-"$@"
-EOF
-chmod 755 /usr/bin/game-perf
+if command -v powerprofilesctl &>/dev/null; then
+    PREV_PROFILE=$(powerprofilesctl get 2>/dev/null || echo "balanced")
+    powerprofilesctl set performance 2>/dev/null || true
+    trap 'powerprofilesctl set "$PREV_PROFILE" 2>/dev/null || true' EXIT
+fi
 
-# Deshabilitar servicios innecesarios (dejamos avahi activo por Bambu Studio en LAN)
+if command -v gamemoderun &>/dev/null; then
+    exec gamemoderun "$@"
+else
+    exec "$@"
+fi
+EOF
+chmod 755 /usr/local/bin/game-perf
+
+# Deshabilitar servicios innecesarios (avahi se mantiene activo para Bambu Studio en LAN)
 systemctl disable iscsi-onboot.service iscsi-starter.service 2>/dev/null || true
 systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
 
