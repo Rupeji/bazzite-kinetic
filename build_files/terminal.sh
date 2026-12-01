@@ -50,11 +50,11 @@ DIR_TEMPORAL="/tmp/git_iconswalls_backup"
 rm -rf "$DIR_TEMPORAL"
 git clone --depth 1 https://github.com/Rupeji/IconsWalls.git "$DIR_TEMPORAL"
 
-mkdir -p /etc/skel/Pictures
-[ -d "$DIR_TEMPORAL/Wallpapers" ] && cp -r "$DIR_TEMPORAL/Wallpapers" /etc/skel/Pictures/
-[ -d "$DIR_TEMPORAL/Iconos" ] && cp -r "$DIR_TEMPORAL/Iconos" /etc/skel/Pictures/
+mkdir -p /etc/skel/Imágenes
+[ -d "$DIR_TEMPORAL/Wallpapers" ] && cp -r "$DIR_TEMPORAL/Wallpapers" /etc/skel/Imágenes/
+[ -d "$DIR_TEMPORAL/Iconos" ] && cp -r "$DIR_TEMPORAL/Iconos" /etc/skel/Imágenes/
 rm -rf "$DIR_TEMPORAL"
 
 # Permisos limpios (carpetas 755, archivos 644)
-find /etc/skel/.config /etc/skel/.local /etc/skel/Pictures -type d -exec chmod 755 {} +
-find /etc/skel/.config /etc/skel/.local /etc/skel/Pictures -type f -exec chmod 644 {} +
+find /etc/skel/.config /etc/skel/.local /etc/skel/Imágenes -type d -exec chmod 755 {} +
+find /etc/skel/.config /etc/skel/.local /etc/skel/Imágenes -type f -exec chmod 644 {} +
