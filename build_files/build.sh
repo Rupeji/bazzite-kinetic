@@ -355,7 +355,18 @@ EOF
 ln -sf /usr/lib/systemd/user/bazzite-kinetic-user-init.service \
        /etc/systemd/user/default.target.wants/bazzite-kinetic-user-init.service
 
-# 7. Greeter (greetd + noctalia-greeter)
+# 7. Greeter (greetd + noctalia-greeter) y Plymouth off
+mkdir -p /usr/lib/bootc/kargs.d
+cat << 'EOF' > /usr/lib/bootc/kargs.d/00-kinetic.toml
+kargs = ["plymouth.enable=0"]
+EOF
+
+mkdir -p /usr/share/kineticos
+cat << 'EOF' > /usr/share/kineticos/greeter.toml
+[appearance]
+scheme = "Noctalia"
+EOF
+
 install -Dm644 /ctx/bazzite-kinetic-tmpfiles.conf /usr/lib/tmpfiles.d/bazzite-kinetic-tmpfiles.conf
 install -Dm644 /ctx/config.toml /etc/greetd/config.toml
 semanage fcontext -a -t xdm_var_lib_t '/var/lib/noctalia-greeter(/.*)?' || true
