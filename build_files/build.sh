@@ -355,11 +355,65 @@ EOF
 ln -sf /usr/lib/systemd/user/bazzite-kinetic-user-init.service \
        /etc/systemd/user/default.target.wants/bazzite-kinetic-user-init.service
 
-# 7. Greeter (greetd + noctalia-greeter) y Plymouth off
+# 7. Greeter (greetd + noctalia-greeter), Plymouth off y perfil NVIDIA Wayland
 mkdir -p /usr/lib/bootc/kargs.d
 cat << 'EOF' > /usr/lib/bootc/kargs.d/00-kinetic.toml
-kargs = ["plymouth.enable=0"]
+kargs = [
+  "plymouth.enable=0",
+  "split_lock_detect=off"
+]
 EOF
+
+# Aplicar perfil de NVIDIA solo si el driver NVIDIA está presente en la imagen base
+if compgen -G "/usr/share/nvidia/nvidia-application-profiles-*-rc" > /dev/null; then
+    echo "==> Detectada base NVIDIA: aplicando perfiles Wayland para KineticWE y Noctalia..."
+    mkdir -p /etc/nvidia/nvidia-application-profiles-rc.d
+    cat << 'EOF' > /etc/nvidia/nvidia-application-profiles-rc.d/50-limit-free-buffer-pool-in-wayland-compositors.json
+{
+    "rules": [
+        {
+            "pattern": {
+                "feature": "procname",
+                "matches": "kinetic-we"
+            },
+            "profile": "KineticWE Compositor Profile"
+        },
+        {
+            "pattern": {
+                "feature": "procname",
+                "matches": "noctalia-kwe"
+            },
+            "profile": "Limit Free Buffer Pool On Wayland Compositors"
+        }
+    ],
+    "profiles": [
+        {
+            "name": "KineticWE Compositor Profile",
+            "settings": [
+                {
+                    "key": "GLVidHeapReuseRatio",
+                    "value": 0
+                },
+                {
+                    "key": "HWSTATE_PER_CTX",
+                    "value": 2
+                }
+            ]
+        },
+        {
+            "name": "Limit Free Buffer Pool On Wayland Compositors",
+            "settings": [
+                {
+                    "key": "GLVidHeapReuseRatio",
+                    "value": 0
+                }
+            ]
+        }
+    ]
+}
+EOF
+    chmod 644 /etc/nvidia/nvidia-application-profiles-rc.d/50-limit-free-buffer-pool-in-wayland-compositors.json
+fi
 
 mkdir -p /usr/share/kineticos
 cat << 'EOF' > /usr/share/kineticos/greeter.toml
