@@ -5,7 +5,7 @@ remove:
   - waydroid-nvidia
   - waydroid-nvidia-selinux
   - waydroid
-  - waydroid-nvidia-selinux
+  - waydroid-selinux
   - input-remapper
   - cardwire
 
