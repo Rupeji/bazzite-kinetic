@@ -4,6 +4,8 @@ remove:
   - lutris
   - waydroid-nvidia
   - waydroid-nvidia-selinux
+  - waydroid
+  - waydroid-nvidia-selinux
   - input-remapper
   - cardwire
 
