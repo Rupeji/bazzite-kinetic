@@ -360,11 +360,10 @@ install -Dm644 /ctx/bazzite-kinetic-tmpfiles.conf /usr/lib/tmpfiles.d/bazzite-ki
 install -Dm644 /ctx/config.toml /etc/greetd/config.toml
 semanage fcontext -a -t xdm_var_lib_t '/var/lib/noctalia-greeter(/.*)?' || true
 
-systemctl disable sddm.service || true
-systemctl disable plasmalogin.service || true
 systemctl enable greetd.service
 systemctl set-default graphical.target
 
 # 8. Limpieza final para bootc
 dnf5 clean all
 rm -rf /var/cache/dnf /var/cache/yum /run/dnf /run/selinux-policy /tmp/* /var/tmp/* /var/lib/dnf/repos
+rm -f /var/lib/authselect/checksum
