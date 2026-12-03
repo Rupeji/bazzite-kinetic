@@ -48,12 +48,9 @@ rm -f /usr/share/applications/waydroid-* \
       /usr/share/applications/discourse.desktop \
       /usr/share/applications/bazzite-documentation.desktop \
       /usr/share/applications/system-update.desktop
+rm -rf /etc/sddm.conf.d
+rm -f /etc/sddm.conf
 
-# Solo borramos la configuración de SDDM si NO es una edición Deck (para no romper Steam Gaming Mode)
-if [ "$IS_DECK" = false ]; then
-    rm -rf /etc/sddm.conf.d
-    rm -f /etc/sddm.conf
-fi
 
 PAQUETES_BORRAR=$(python3 -c "
 pkgs = []
@@ -441,24 +438,75 @@ EOF
     chmod 644 /etc/nvidia/nvidia-application-profiles-rc.d/50-limit-free-buffer-pool-in-wayland-compositors.json
 fi
 
-if [ "$IS_DECK" = true ]; then
-    echo "==> Edición Deck: manteniendo SDDM/Gaming Mode y enlazando KineticWE como modo escritorio..."
-    KWE_SESSION=$(find /usr/share/wayland-sessions -iname '*kinetic*' -type f | head -n 1 || true)
-    if [ -n "$KWE_SESSION" ] && [ ! -e /usr/share/wayland-sessions/plasma.desktop ]; then
-        ln -sf "$(basename "$KWE_SESSION")" /usr/share/wayland-sessions/plasma.desktop
-    fi
-    systemctl enable sddm.service || true
-else
-    mkdir -p /usr/share/kineticos
-    cat << 'EOF' > /usr/share/kineticos/greeter.toml
+# Configuración común de noctalia-greeter para ambas ediciones
+mkdir -p /usr/share/kineticos
+cat << 'EOF' > /usr/share/kineticos/greeter.toml
 [appearance]
 scheme = "Noctalia"
 EOF
 
-    install -Dm644 /ctx/bazzite-kinetic-tmpfiles.conf /usr/lib/tmpfiles.d/bazzite-kinetic-tmpfiles.conf
-    install -Dm644 /ctx/config.toml /etc/greetd/config.toml
-    semanage fcontext -a -t xdm_var_lib_t '/var/lib/noctalia-greeter(/.*)?' || true
+install -Dm644 /ctx/bazzite-kinetic-tmpfiles.conf /usr/lib/tmpfiles.d/bazzite-kinetic-tmpfiles.conf
+semanage fcontext -a -t xdm_var_lib_t '/var/lib/noctalia-greeter(/.*)?' || true
 
+if [ "$IS_DECK" = true ]; then
+    echo "==> Edición Deck: reemplazando SDDM/bazzite-autologin por greetd + Gamescope..."
+
+    # 1. Desactivar SDDM y el servicio de autologin de Bazzite (dependiente de KDE)
+    systemctl disable sddm.service bazzite-autologin.service 2>/dev/null || true
+    systemctl mask bazzite-autologin.service 2>/dev/null || true
+
+    # 2. Enlazar KineticWE como plasma.desktop para el botón "Volver al escritorio" de Steam
+    KWE_SESSION=$(find /usr/share/wayland-sessions -iname '*kinetic*' -type f | head -n 1 || true)
+    if [ -n "$KWE_SESSION" ] && [ ! -e /usr/share/wayland-sessions/plasma.desktop ]; then
+        ln -sf "$(basename "$KWE_SESSION")" /usr/share/wayland-sessions/plasma.desktop
+    fi
+
+    # 3. Crear servicio de primer arranque que detecta el usuario real (UID 1000) y configura autologin en greetd
+    cat << 'EOF' > /usr/libexec/kineticos-deck-autologin
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Buscar el primer usuario humano (UID >= 1000 y != nobody)
+DECK_USER=$(awk -F: '$3 >= 1000 && $3 < 60000 {print $1; exit}' /etc/passwd)
+[ -z "$DECK_USER" ] && exit 0
+
+mkdir -p /etc/greetd
+cat << GREETD_EOF > /etc/greetd/config.toml
+[terminal]
+vt = 2
+
+[initial_session]
+command = "/usr/bin/gamescope-session-plus steam"
+user = "${DECK_USER}"
+
+[default_session]
+command = "/usr/bin/noctalia-greeter-session -- --session KineticWE"
+user = "greetd"
+GREETD_EOF
+EOF
+    chmod 755 /usr/libexec/kineticos-deck-autologin
+
+    cat << 'EOF' > /usr/lib/systemd/system/kineticos-deck-autologin.service
+[Unit]
+Description=Configurar autologin de Gamescope en greetd para edición Deck
+Before=greetd.service display-manager.service
+After=local-fs.target systemd-user-sessions.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/kineticos-deck-autologin
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+    # Configuración inicial por defecto antes de crear el usuario en Anaconda
+    install -Dm644 /ctx/config.toml /etc/greetd/config.toml
+    systemctl enable kineticos-deck-autologin.service
+    systemctl enable greetd.service
+else
+    install -Dm644 /ctx/config.toml /etc/greetd/config.toml
     systemctl enable greetd.service
 fi
 systemctl set-default graphical.target
