@@ -161,6 +161,24 @@ find /usr/share/locale/ -maxdepth 1 -type d ! -name 'locale' ! -name 'es' ! -nam
 echo "Aplicando optimizaciones gaming universales compatibles con Bazzite..."
 
 # Red (BBR + FQ) y Watchdog desactivado (sin pisar sysctls nativos de Bazzite)
+mkdir -p /etc/sysctl.d
+cat << 'EOF' > /etc/sysctl.d/99-gaming-kinetic.conf
+kernel.nmi_watchdog = 0
+net.core.default_qdisc = fq
+net.ipv4.tcp_congestion_control = bbr
+net.core.netdev_max_backlog = 16384
+net.ipv4.tcp_fastopen = 3
+EOF
+
+# Planificadores de E/S óptimos por tipo de disco (NVMe=none, SSD=mq-deadline, HDD=bfq)
+mkdir -p /etc/udev/rules.d
+cat << 'EOF' > /etc/udev/rules.d/60-ioschedulers.rules
+ACTION=="add|change", KERNEL=="nvme[0-9]*n[0-9]*", ATTR{queue/scheduler}="none"
+ACTION=="add|change", KERNEL=="sd[a-z]*|mmcblk[0-9]*", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="mq-deadline"
+ACTION=="add|change", KERNEL=="sd[a-z]*", ATTR{queue/rotational}=="1", ATTR{queue/scheduler}="bfq"
+EOF
+
+# Caché de shaders ampliada según GPU (AMD/Intel vs NVIDIA)
 mkdir -p /etc/environment.d
 if [ "$IS_NVIDIA" = true ]; then
     cat << 'EOF' > /etc/environment.d/90-gaming-shaders.conf
@@ -174,23 +192,6 @@ else
 MESA_SHADER_CACHE_MAX_SIZE=12G
 EOF
 fi
-
-# Planificadores de E/S óptimos por tipo de disco (NVMe=none, SSD=mq-deadline, HDD=bfq)
-mkdir -p /etc/udev/rules.d
-cat << 'EOF' > /etc/udev/rules.d/60-ioschedulers.rules
-ACTION=="add|change", KERNEL=="nvme[0-9]*n[0-9]*", ATTR{queue/scheduler}="none"
-ACTION=="add|change", KERNEL=="sd[a-z]*|mmcblk[0-9]*", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="mq-deadline"
-ACTION=="add|change", KERNEL=="sd[a-z]*", ATTR{queue/rotational}=="1", ATTR{queue/scheduler}="bfq"
-EOF
-
-# Caché de shaders ampliada para AMD/Intel (Mesa) y NVIDIA (sin limpieza prematura)
-mkdir -p /etc/environment.d
-cat << 'EOF' > /etc/environment.d/90-gaming-shaders.conf
-MESA_SHADER_CACHE_MAX_SIZE=12G
-__GL_SHADER_DISK_CACHE=1
-__GL_SHADER_DISK_CACHE_SIZE=10737418240
-__GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1
-EOF
 
 # Desactivar ahorro de energía en Wi-Fi para evitar picos de latencia en partidas online
 mkdir -p /etc/NetworkManager/conf.d
