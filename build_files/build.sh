@@ -39,9 +39,8 @@ rm -f /usr/share/homebrew.tar.zst \
       /usr/etc/security/limits.d/30-brew-limits.conf
 
 # 2.1 Limpiezas previas y purga desde removals.yaml
-rm -rf /usr/share/applications/Waydroid /etc/sddm.conf.d
+rm -rf /usr/share/applications/Waydroid
 rm -f /usr/share/applications/waydroid-* \
-      /etc/sddm.conf \
       /usr/libexec/waydroid-container-restart \
       /usr/libexec/waydroid-container-start \
       /usr/libexec/waydroid-container-stop \
@@ -49,6 +48,12 @@ rm -f /usr/share/applications/waydroid-* \
       /usr/share/applications/discourse.desktop \
       /usr/share/applications/bazzite-documentation.desktop \
       /usr/share/applications/system-update.desktop
+
+# Solo borramos la configuración de SDDM si NO es una edición Deck (para no romper Steam Gaming Mode)
+if [ "$IS_DECK" = false ]; then
+    rm -rf /etc/sddm.conf.d
+    rm -f /etc/sddm.conf
+fi
 
 PAQUETES_BORRAR=$(python3 -c "
 pkgs = []
