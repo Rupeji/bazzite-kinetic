@@ -1,6 +1,18 @@
 #!/usr/bin/env bash
 set -ouex pipefail
 
+# Detectar hardware/edición de la imagen base
+IS_NVIDIA=false
+if [ -e /usr/bin/nvidia-smi ] || compgen -G "/usr/share/nvidia/nvidia-application-profiles-*-rc" > /dev/null; then
+    IS_NVIDIA=true
+fi
+
+IS_DECK=false
+if [ -x /usr/bin/gamescope-session-plus ] || [ -f /usr/lib/sddm/sddm.conf.d/holo.conf ]; then
+    IS_DECK=true
+fi
+echo "==> Variante detectada: IS_NVIDIA=${IS_NVIDIA}, IS_DECK=${IS_DECK}"
+
 # 1. Repositorios COPR (KineticWE y Luciole) y caché única
 dnf5 copr enable -y theblackdon/kwee
 dnf5 copr enable -y lemmy/favorites
@@ -58,7 +70,10 @@ print(' '.join(pkgs))
 ")
 
 if [ -n "${PAQUETES_BORRAR// /}" ]; then
-    dnf5 -y remove $PAQUETES_BORRAR
+    PAQUETES_INSTALADOS=$(rpm -q --qf '%{NAME}\n' $PAQUETES_BORRAR 2>/dev/null | sort -u | tr '\n' ' ' || true)
+    if [ -n "${PAQUETES_INSTALADOS// /}" ]; then
+        dnf5 -y remove $PAQUETES_INSTALADOS
+    fi
 fi
 
 # 3. Instalación consolidada (paquetes + gSlapper local)
@@ -141,14 +156,19 @@ find /usr/share/locale/ -maxdepth 1 -type d ! -name 'locale' ! -name 'es' ! -nam
 echo "Aplicando optimizaciones gaming universales compatibles con Bazzite..."
 
 # Red (BBR + FQ) y Watchdog desactivado (sin pisar sysctls nativos de Bazzite)
-mkdir -p /etc/sysctl.d
-cat << 'EOF' > /etc/sysctl.d/99-gaming-kinetic.conf
-kernel.nmi_watchdog = 0
-net.core.default_qdisc = fq
-net.ipv4.tcp_congestion_control = bbr
-net.core.netdev_max_backlog = 16384
-net.ipv4.tcp_fastopen = 3
+mkdir -p /etc/environment.d
+if [ "$IS_NVIDIA" = true ]; then
+    cat << 'EOF' > /etc/environment.d/90-gaming-shaders.conf
+__GL_SHADER_DISK_CACHE=1
+__GL_SHADER_DISK_CACHE_SIZE=10737418240
+__GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1
+MESA_SHADER_CACHE_MAX_SIZE=12G
 EOF
+else
+    cat << 'EOF' > /etc/environment.d/90-gaming-shaders.conf
+MESA_SHADER_CACHE_MAX_SIZE=12G
+EOF
+fi
 
 # Planificadores de E/S óptimos por tipo de disco (NVMe=none, SSD=mq-deadline, HDD=bfq)
 mkdir -p /etc/udev/rules.d
@@ -415,17 +435,26 @@ EOF
     chmod 644 /etc/nvidia/nvidia-application-profiles-rc.d/50-limit-free-buffer-pool-in-wayland-compositors.json
 fi
 
-mkdir -p /usr/share/kineticos
-cat << 'EOF' > /usr/share/kineticos/greeter.toml
+if [ "$IS_DECK" = true ]; then
+    echo "==> Edición Deck: manteniendo SDDM/Gaming Mode y enlazando KineticWE como modo escritorio..."
+    KWE_SESSION=$(find /usr/share/wayland-sessions -iname '*kinetic*' -type f | head -n 1 || true)
+    if [ -n "$KWE_SESSION" ] && [ ! -e /usr/share/wayland-sessions/plasma.desktop ]; then
+        ln -sf "$(basename "$KWE_SESSION")" /usr/share/wayland-sessions/plasma.desktop
+    fi
+    systemctl enable sddm.service || true
+else
+    mkdir -p /usr/share/kineticos
+    cat << 'EOF' > /usr/share/kineticos/greeter.toml
 [appearance]
 scheme = "Noctalia"
 EOF
 
-install -Dm644 /ctx/bazzite-kinetic-tmpfiles.conf /usr/lib/tmpfiles.d/bazzite-kinetic-tmpfiles.conf
-install -Dm644 /ctx/config.toml /etc/greetd/config.toml
-semanage fcontext -a -t xdm_var_lib_t '/var/lib/noctalia-greeter(/.*)?' || true
+    install -Dm644 /ctx/bazzite-kinetic-tmpfiles.conf /usr/lib/tmpfiles.d/bazzite-kinetic-tmpfiles.conf
+    install -Dm644 /ctx/config.toml /etc/greetd/config.toml
+    semanage fcontext -a -t xdm_var_lib_t '/var/lib/noctalia-greeter(/.*)?' || true
 
-systemctl enable greetd.service
+    systemctl enable greetd.service
+fi
 systemctl set-default graphical.target
 
 # 8. Limpieza final para bootc
