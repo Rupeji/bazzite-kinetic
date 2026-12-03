@@ -50,17 +50,17 @@ remove:
   - ibus
 
   # Intel GPU, media, compute & power (no necesarios en AMD/NVIDIA)
-  - intel-igc
-  - intel-mediasdk
-  - intel-opencl
-  - intel-vaapi-driver
-  - intel-vpl-gpu-rt
-  - libva-intel-media-driver
-  - intel-lpmd
-  - thermald
-  - intel-gpu-firmware
-  - intel-npu-firmware
-  - intel-vsc-firmware
+#  - intel-igc
+#  - intel-mediasdk
+#  - intel-opencl
+#  - intel-vaapi-driver
+#  - intel-vpl-gpu-rt
+#  - libva-intel-media-driver
+#  - intel-lpmd
+#  - thermald
+#  - intel-gpu-firmware
+#  - intel-npu-firmware
+#  - intel-vsc-firmware
 
   # Impresión y escáneres
   - cups
