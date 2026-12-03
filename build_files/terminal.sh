@@ -30,8 +30,15 @@ mkdir -p /usr/share/fonts/jetbrains-mono-nerd
 if [ -f /ctx/recursos/JetBrainsMonoNerdFont-Regular.ttf ]; then
     cp /ctx/recursos/JetBrainsMonoNerdFont-*.ttf /usr/share/fonts/jetbrains-mono-nerd/
     chmod 644 /usr/share/fonts/jetbrains-mono-nerd/*.ttf
-    fc-cache -f
 fi
+
+if [ -f /ctx/recursos/NotoColorEmoji.ttf ]; then
+    mkdir -p /usr/share/fonts/noto-color-emoji
+    cp /ctx/recursos/NotoColorEmoji.ttf /usr/share/fonts/noto-color-emoji/
+    chmod 644 /usr/share/fonts/noto-color-emoji/*.ttf
+fi
+
+fc-cache -f
 
 # 4. Iconos Tela y Cursores Bibata
 mkdir -p /usr/share/icons
