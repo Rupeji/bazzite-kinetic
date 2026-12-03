@@ -32,8 +32,30 @@ concurrency:
 
 jobs:
   build_push:
-    name: Build and push image
+    name: Build (${{ matrix.name }})
     runs-on: ubuntu-24.04
+
+    strategy:
+      fail-fast: false
+      # Descomenta la siguiente línea si prefieres que se construyan una detrás de otra:
+      # max-parallel: 1
+      matrix:
+        include:
+          - name: bazzite-kinetic
+            base_image: ghcr.io/ublue-os/bazzite:stable
+            desc: "Bazzite (AMD/Intel Desktop & Laptops) + KineticWE"
+          - name: bazzite-kinetic-nvidia
+            base_image: ghcr.io/ublue-os/bazzite-nvidia:stable
+            desc: "Bazzite (NVIDIA Legacy Desktop & Laptops) + KineticWE"
+          - name: bazzite-kinetic-nvidia-open
+            base_image: ghcr.io/ublue-os/bazzite-nvidia-open:stable
+            desc: "Bazzite (NVIDIA Open Desktop & Laptops) + KineticWE"
+          - name: bazzite-kinetic-deck
+            base_image: ghcr.io/ublue-os/bazzite-deck:stable
+            desc: "Bazzite Deck (AMD/Intel Handhelds) + KineticWE"
+          - name: bazzite-kinetic-deck-nvidia
+            base_image: ghcr.io/ublue-os/bazzite-deck-nvidia:stable
+            desc: "Bazzite Deck (NVIDIA Handhelds) + KineticWE"
 
     permissions:
       contents: read
@@ -44,7 +66,7 @@ jobs:
       - name: Prepare environment
         run: |
           echo "IMAGE_REGISTRY=${IMAGE_REGISTRY,,}" >> ${GITHUB_ENV}
-          echo "IMAGE_NAME=${IMAGE_NAME,,}" >> ${GITHUB_ENV}
+          echo "IMAGE_NAME=${{ matrix.name }}" >> ${GITHUB_ENV}
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -68,13 +90,13 @@ jobs:
             type=sha,enable=${{ github.event_name == 'pull_request' }}
             type=ref,event=pr
           labels: |
-            io.artifacthub.package.readme-url=https://raw.githubusercontent.com/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}/refs/heads/main/README.md
+            io.artifacthub.package.readme-url=https://raw.githubusercontent.com/${{ github.repository_owner }}/${{ github.event.repository.name }}/refs/heads/main/README.md
             org.opencontainers.image.created=${{ steps.date.outputs.date }}
-            org.opencontainers.image.description=${{ env.IMAGE_DESC }}
-            org.opencontainers.image.documentation=https://raw.githubusercontent.com/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}/refs/heads/main/README.md
-            org.opencontainers.image.source=https://github.com/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}/blob/main/Containerfile
+            org.opencontainers.image.description=${{ matrix.desc }}
+            org.opencontainers.image.documentation=https://raw.githubusercontent.com/${{ github.repository_owner }}/${{ github.event.repository.name }}/refs/heads/main/README.md
+            org.opencontainers.image.source=https://github.com/${{ github.repository_owner }}/${{ github.event.repository.name }}/blob/main/Containerfile
             org.opencontainers.image.title=${{ env.IMAGE_NAME }}
-            org.opencontainers.image.url=https://github.com/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}
+            org.opencontainers.image.url=https://github.com/${{ github.repository_owner }}/${{ github.event.repository.name }}
             org.opencontainers.image.vendor=${{ github.repository_owner }}
             org.opencontainers.image.version=${{ env.DEFAULT_TAG }}.{{date 'YYYYMMDD'}}
             io.artifacthub.package.deprecated=false
@@ -92,6 +114,8 @@ jobs:
         with:
           containerfiles: |
             ./Containerfile
+          build-args: |
+            BASE_IMAGE=${{ matrix.base_image }}
           image: ${{ env.IMAGE_NAME }}
           tags: ${{ steps.metadata.outputs.tags }}
           labels: ${{ steps.metadata.outputs.labels }}
