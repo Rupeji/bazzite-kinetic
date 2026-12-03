@@ -31,12 +31,10 @@ jobs:
           echo "📥 Iniciando descargas dinámicas automáticas de todos los recursos..."
           
           # 2. DEFINIR LAS URLS CON ESPACIOS PARA BLINDARLAS CONTRA RECORTES DEL CHAT
-          URL_STARSHIP_ESPACIOS="https://api .github .com /repos /starship /starship /releases /latest"
           URL_GSLAPPER_ESPACIOS="https://api .github .com /repos /Nomadcxx /gSlapper /releases /latest"
           URL_TELA_ESPACIOS="https://github .com /vinceliuice /Tela-icon-theme .git"
           
           # Limpiamos los espacios internamente en Bash de manera segura
-          API_STARSHIP=$(echo "$URL_STARSHIP_ESPACIOS" | tr -d ' ')
           API_GSLAPPER=$(echo "$URL_GSLAPPER_ESPACIOS" | tr -d ' ')
           URL_TELA=$(echo "$URL_TELA_ESPACIOS" | tr -d ' ')
           
@@ -62,7 +60,7 @@ jobs:
           # B) DESCARGAR GSLAPPER RPM (CON NOMBRE NEUTRO)
           # =====================================================================
           echo " -> Consultando API de gSlapper..."
-          URL_GSLAPPER_DOWNLOAD=$(curl -s "$API_GSLAPPER" | jq -r '.assets[] | select(.name | test("\\.fedora[0-9]+\\.x86_64\\.rpm$")) | .browser_download_url' | head -n 1)
+          URL_GSLAPPER_DOWNLOAD=$(curl -s -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" "$API_GSLAPPER" | jq -r '.assets[]? | select(.name | test("\\.fedora[0-9]+\\.x86_64\\.rpm$")) | .browser_download_url' | head -n 1)
           
           if [ -n "$URL_GSLAPPER_DOWNLOAD" ] && [ "$URL_GSLAPPER_DOWNLOAD" != "null" ]; then
             curl -sSL -o "$DIR_TEST/gslapper.rpm" "$URL_GSLAPPER_DOWNLOAD"
