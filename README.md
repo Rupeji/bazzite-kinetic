@@ -1,4 +1,4 @@
-# 🎮 Bazzite + KineticWE — Instrucciones para cocinaar tu ISO personalizada
+# 🎮 Bazzite + KineticWE — Instrucciones para cocinar tu ISO personalizada
 
 Script interactivo en Bash diseñado para descargar las imágenes personalizadas de **Bazzite KineticWE** alojadas en GitHub Container Registry (`ghcr.io`) y generar ("hornear") tus propias imágenes `.iso` listas para instalar mediante `bootc-image-builder`.
 
