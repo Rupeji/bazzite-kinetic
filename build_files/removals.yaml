@@ -7,7 +7,7 @@ remove:
   - waydroid
   - waydroid-selinux
   - input-remapper
-  - cardwire
+  #- cardwire
 
   # Bazzite-specific tools
   - bazzite-portal
