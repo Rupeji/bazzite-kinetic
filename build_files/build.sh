@@ -505,6 +505,31 @@ EOF
     install -Dm644 /ctx/config.toml /etc/greetd/config.toml
     systemctl enable kineticos-deck-autologin.service
     systemctl enable greetd.service
+
+    # Permitir reiniciar greetd sin contraseña para volver al Modo Juego desde KineticWE
+    cat << 'EOF' > /etc/polkit-1/rules.d/50-kineticos-gamemode.rules
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" &&
+        action.lookup("unit") == "greetd.service" &&
+        subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
+});
+EOF
+
+    # Crear lanzador "Volver al Modo Juego" visible en Noctalia / KineticWE
+    cat << 'EOF' > /usr/share/applications/volver-a-gamemode.desktop
+[Desktop Entry]
+Name=Volver al Modo Juego
+Name[en]=Return to Gaming Mode
+Comment=Reiniciar la sesión y volver a Steam Big Picture
+Comment[en]=Restart session and return to Steam Big Picture
+Exec=systemctl restart greetd.service
+Icon=steam
+Terminal=false
+Type=Application
+Categories=Game;System;
+EOF
 else
     install -Dm644 /ctx/config.toml /etc/greetd/config.toml
     systemctl enable greetd.service
