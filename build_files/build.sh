@@ -492,8 +492,8 @@ Environment=XDG_SESSION_TYPE=wayland
 Environment=XDG_CURRENT_DESKTOP=gamescope
 Environment=DESKTOP_SESSION=gamescope-session-steam
 ExecStartPre=+/usr/bin/chvt 3
-ExecStart=/bin/sh -c 'systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY; exec /usr/bin/gamescope-session-plus steam'
-ExecStopPost=+/bin/sh -c '/usr/bin/systemctl restart greetd.service; /usr/bin/chvt 2'
+ExecStart=/bin/sh -c 'systemctl --user stop gamescope-session-plus@steam.service 2>/dev/null || true; systemctl --user reset-failed gamescope-session-plus@steam.service 2>/dev/null || true; systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY; exec /usr/bin/gamescope-session-plus steam'
+ExecStopPost=+/bin/sh -c '/usr/bin/chvt 2; sleep 0.5; su - ${DECK_USER} -c "XDG_RUNTIME_DIR=/run/user/${DECK_UID} systemctl --user restart kineticwe-shell.service" || true'
 
 [Install]
 WantedBy=multi-user.target
@@ -535,6 +535,9 @@ polkit.addRule(function(action, subject) {
     }
 });
 EOF
+
+    # Desactivar el servicio de autologin SDDM de Bazzite (usamos greetd + kineticos-deck-autologin)
+    systemctl disable bazzite-autologin.service 2>/dev/null || true
 
     # Configuración inicial por defecto antes de crear el usuario en Anaconda
     install -Dm644 /ctx/config.toml /etc/greetd/config.toml
