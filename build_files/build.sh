@@ -444,28 +444,18 @@ install -Dm644 /ctx/bazzite-kinetic-tmpfiles.conf /usr/lib/tmpfiles.d/bazzite-ki
 semanage fcontext -a -t xdm_var_lib_t '/var/lib/noctalia-greeter(/.*)?' || true
 
 if [ "$IS_DECK" = true ]; then
-    echo "==> Edición Deck: reemplazando SDDM/bazzite-autologin por greetd + Gamescope..."
-
-    # 1. Desactivar SDDM y el servicio de autologin de Bazzite (dependiente de KDE)
-    systemctl disable sddm.service bazzite-autologin.service 2>/dev/null || true
-    systemctl mask bazzite-autologin.service 2>/dev/null || true
-
-    # 2. Enlazar KineticWE como plasma.desktop para el botón "Volver al escritorio" de Steam
-    KWE_SESSION=$(find /usr/share/wayland-sessions -iname '*kinetic*' -type f | head -n 1 || true)
-    if [ -n "$KWE_SESSION" ] && [ ! -e /usr/share/wayland-sessions/plasma.desktop ]; then
-        ln -sf "$(basename "$KWE_SESSION")" /usr/share/wayland-sessions/plasma.desktop
-    fi
-
-    # 3. Crear servicio de primer arranque que detecta el usuario real (UID 1000) y configura autologin en greetd
+    # Script que detecta el usuario real creado en Anaconda y configura tanto el autologin inicial como el servicio TTY3
     cat << 'EOF' > /usr/libexec/kineticos-deck-autologin
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Buscar el primer usuario humano (UID >= 1000 y != nobody)
+# Buscar el primer usuario humano (UID >= 1000 y < 60000)
 DECK_USER=$(awk -F: '$3 >= 1000 && $3 < 60000 {print $1; exit}' /etc/passwd)
-[ -z "$DECK_USER" ] && exit 0
+if [ -z "$DECK_USER" ]; then
+    exit 0
+fi
+DECK_UID=$(id -u "$DECK_USER")
 
-mkdir -p /etc/greetd
 cat << GREETD_EOF > /etc/greetd/config.toml
 [terminal]
 vt = 2
@@ -478,14 +468,44 @@ user = "${DECK_USER}"
 command = "/usr/bin/noctalia-greeter-session -- --session KineticWE"
 user = "greetd"
 GREETD_EOF
+
+# Servicio dedicado en TTY3 para volver al Modo Juego 100% nativo sin reiniciar el PC
+cat << UNIT_EOF > /etc/systemd/system/kineticos-gamescope-vt3.service
+[Unit]
+Description=Steam Gaming Mode Nativo en TTY3
+After=systemd-user-sessions.service
+
+[Service]
+Type=simple
+User=${DECK_USER}
+PAMName=login
+TTYPath=/dev/tty3
+TTYReset=yes
+TTYVHangup=yes
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+Environment=XDG_RUNTIME_DIR=/run/user/${DECK_UID}
+Environment=XDG_SESSION_TYPE=wayland
+Environment=XDG_CURRENT_DESKTOP=gamescope
+Environment=DESKTOP_SESSION=gamescope-session-steam
+ExecStartPre=+/usr/bin/chvt 3
+ExecStart=/bin/sh -c 'systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY; exec /usr/bin/gamescope-session-plus steam'
+ExecStopPost=+/usr/bin/chvt 2
+
+[Install]
+WantedBy=multi-user.target
+UNIT_EOF
+
+systemctl daemon-reload
 EOF
     chmod 755 /usr/libexec/kineticos-deck-autologin
 
-    cat << 'EOF' > /usr/lib/systemd/system/kineticos-deck-autologin.service
+    cat << 'EOF' > /etc/systemd/system/kineticos-deck-autologin.service
 [Unit]
-Description=Configurar autologin de Gamescope en greetd para edición Deck
-Before=greetd.service display-manager.service
-After=local-fs.target systemd-user-sessions.service
+Description=Configurar autologin en Steam Gaming Mode para usuario Deck
+Before=greetd.service
+After=systemd-user-sessions.service
 
 [Service]
 Type=oneshot
@@ -494,6 +514,24 @@ RemainAfterExit=yes
 
 [Install]
 WantedBy=multi-user.target
+EOF
+
+    # Helper ejecutable sin argumentos para el lanzador .desktop
+    cat << 'EOF' > /usr/libexec/ir-a-gamemode
+#!/usr/bin/env bash
+exec /usr/bin/systemctl start --no-block kineticos-gamescope-vt3.service
+EOF
+    chmod 755 /usr/libexec/ir-a-gamemode
+
+    # Regla Polkit para permitir lanzar kineticos-gamescope-vt3.service sin contraseña
+    cat << 'EOF' > /etc/polkit-1/rules.d/50-kineticos-gamemode.rules
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" &&
+        action.lookup("unit") == "kineticos-gamescope-vt3.service" &&
+        subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
+});
 EOF
 
     # Configuración inicial por defecto antes de crear el usuario en Anaconda
@@ -506,16 +544,14 @@ EOF
 [Desktop Entry]
 Name=Volver al Modo Juego
 Name[en]=Return to Gaming Mode
-Comment=Reiniciar el sistema y entrar en Steam Gaming Mode
-Comment[en]=Reboot system and enter Steam Gaming Mode
-Exec=systemctl reboot
+Comment=Entrar en Steam Gaming Mode nativo sin reiniciar
+Comment[en]=Enter native Steam Gaming Mode without rebooting
+Exec=/usr/libexec/ir-a-gamemode
 Icon=input-gaming
 Terminal=false
 Type=Application
 Categories=Game;System;
 EOF
-
-
 else
     install -Dm644 /ctx/config.toml /etc/greetd/config.toml
     systemctl enable greetd.service
