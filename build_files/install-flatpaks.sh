@@ -32,6 +32,7 @@ flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/
 APPS=(
     com.bambulab.BambuStudio
     net.davidotek.pupgui2
+    com.discordapp.Discord
     it.mijorus.gearlever
 )
 
