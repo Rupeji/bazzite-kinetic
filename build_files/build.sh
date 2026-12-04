@@ -72,10 +72,7 @@ print(' '.join(pkgs))
 ")
 
 if [ -n "${PAQUETES_BORRAR// /}" ]; then
-    PAQUETES_INSTALADOS=$(rpm -q --qf '%{NAME}\n' $PAQUETES_BORRAR 2>/dev/null | sort -u | tr '\n' ' ' || true)
-    if [ -n "${PAQUETES_INSTALADOS// /}" ]; then
-        dnf5 -y remove $PAQUETES_INSTALADOS
-    fi
+    dnf5 -y remove $PAQUETES_BORRAR
 fi
 
 # 3. Instalación consolidada (paquetes + gSlapper local)
@@ -538,5 +535,5 @@ systemctl set-default graphical.target
 
 # 8. Limpieza final para bootc
 dnf5 clean all
-rm -rf /var/cache/dnf /var/cache/yum /run/dnf /run/selinux-policy /tmp/* /var/tmp/* /var/lib/dnf/repos
+rm -rf /var/cache/dnf /var/cache/yum /run/dnf /run/selinux-policy /var/tmp/* /var/lib/dnf/repos
 rm -f /var/lib/authselect/checksum
