@@ -36,7 +36,7 @@ pinned = [
     "kitty",
     "com.bambulab.BambuStudio",
     "org.mozilla.firefox",
-    "discord",
+    "com.discordapp.Discord",
     "steam",
     "dev.kineticwe.Settings"
 ]
@@ -115,7 +115,7 @@ source = "wallpaper"
 wallpaper_scheme = "m3-tonal-spot"
 
     [theme.templates]
-    builtin_ids = [ "gtk3", "gtk4", "kcolorscheme", "kineticwe", "kitty", "niri", "qt" ]
+    builtin_ids = [ "gtk3", "gtk4", "kcolorscheme", "kineticwe", "kitty", "qt" ]
     community_ids = [ "discord", "fastfetch" ]
 
         [theme.templates.user.luciole]
