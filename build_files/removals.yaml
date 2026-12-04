@@ -88,3 +88,8 @@ remove:
   - espeak-ng
   - orca
   - brltty
+  
+  # Otros
+  - kdebugsettings
+  - kjournald
+  - dolphin
