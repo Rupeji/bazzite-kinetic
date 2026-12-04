@@ -220,6 +220,19 @@ default_mode = "Gaming"
 EOF
 systemctl enable scx_loader.service || true
 
+# Audio sin chasquidos (desactivar powersave HDA) y prioridad en tiempo real (estilo CachyOS)
+mkdir -p /etc/modprobe.d /etc/security/limits.d
+cat << 'EOF' > /etc/modprobe.d/99-audio-powersave.conf
+options snd_hda_intel power_save=0
+EOF
+
+cat << 'EOF' > /etc/security/limits.d/99-realtime-privileges.conf
+@audio   -  rtprio     98
+@audio   -  memlock    unlimited
+@wheel   -  rtprio     98
+@wheel   -  memlock    unlimited
+EOF
+
 # Helper universal para Steam/Lutris/Heroic: game-perf %command%
 cat << 'EOF' > /usr/bin/game-perf
 #!/usr/bin/env python3
@@ -556,6 +569,16 @@ Icon=input-gaming
 Terminal=false
 Type=Application
 Categories=Game;System;
+EOF
+
+    # Anclar "Volver al Modo Juego" al dock de Noctalia (solo en ediciones Deck/Handheld)
+    sed -i 's/"dev.kineticwe.Settings"/"dev.kineticwe.Settings",\n    "volver-a-gamemode"/' /etc/skel/.config/noctalia-kwe/noctalia-config.toml
+
+    # Ahorro de batería en reposo para handhelds (estilo CachyOS Deckify)
+    cat << 'EOF' > /usr/lib/bootc/kargs.d/10-kinetic-handheld.toml
+kargs = [
+  "rcutree.enable_rcu_lazy=1"
+]
 EOF
 else
     install -Dm644 /ctx/config.toml /etc/greetd/config.toml
