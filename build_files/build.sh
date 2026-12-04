@@ -47,7 +47,9 @@ rm -f /usr/share/applications/waydroid-* \
       /usr/libexec/waydroid-fix-controllers \
       /usr/share/applications/discourse.desktop \
       /usr/share/applications/bazzite-documentation.desktop \
-      /usr/share/applications/system-update.desktop
+      /usr/share/applications/system-update.desktop \
+      /usr/share/applications/steamos-nested-desktop.desktop \
+      /usr/bin/steamos-nested-desktop
 
 
 PAQUETES_BORRAR=$(python3 -c "
