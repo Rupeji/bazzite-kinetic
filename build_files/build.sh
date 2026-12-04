@@ -48,8 +48,6 @@ rm -f /usr/share/applications/waydroid-* \
       /usr/share/applications/discourse.desktop \
       /usr/share/applications/bazzite-documentation.desktop \
       /usr/share/applications/system-update.desktop
-rm -rf /etc/sddm.conf.d
-rm -f /etc/sddm.conf
 
 
 PAQUETES_BORRAR=$(python3 -c "
