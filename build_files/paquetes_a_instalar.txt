@@ -12,10 +12,7 @@ qt6ct
 firefox
 kitty
 luciole-git
-gvfs
 gvfs-smb
-poppler-utils
 loupe
 gnome-text-editor
 mediawriter
-7zip
