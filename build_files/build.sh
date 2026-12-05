@@ -462,7 +462,7 @@ semanage fcontext -a -t xdm_var_lib_t '/var/lib/noctalia-greeter(/.*)?' || true
 
 if [ "$IS_DECK" = true ]; then
     # Script que detecta el usuario real creado en Anaconda y configura tanto el autologin inicial como el servicio TTY3
-cat << 'EOF' > /usr/libexec/kineticos-deck-autologin
+    cat << 'EOF' > /usr/libexec/kineticos-deck-autologin
 #!/usr/bin/env bash
 set -euo pipefail
 
@@ -515,7 +515,7 @@ Environment=XDG_SESSION_TYPE=wayland
 Environment=XDG_CURRENT_DESKTOP=gamescope
 Environment=DESKTOP_SESSION=${DESKTOP_SESSION_NAME}
 ExecStartPre=+/usr/bin/chvt 3
-ExecStart=/bin/sh -c 'systemctl --user stop gamescope-session-plus@${SESSION_ARG}.service 2>/dev/null || true; systemctl --user reset-failed gamescope-session-plus@${SESSION_ARG}.service 2>/dev/null || true; systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY; exec /usr/bin/gamescope-session-plus ${SESSION_ARG}'
+ExecStart=/bin/sh -c 'systemctl --user stop gamescope-session-plus@steam.service gamescope-session-plus@ogui-steam.service 2>/dev/null || true; systemctl --user reset-failed gamescope-session-plus@steam.service gamescope-session-plus@ogui-steam.service 2>/dev/null || true; systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY; exec /usr/bin/gamescope-session-plus ${SESSION_ARG}'
 ExecStopPost=+/bin/sh -c '/usr/bin/chvt 2; sleep 0.5; su - ${DECK_USER} -c "XDG_RUNTIME_DIR=/run/user/${DECK_UID} systemctl --user restart kineticwe-shell.service" || true'
 
 [Install]
