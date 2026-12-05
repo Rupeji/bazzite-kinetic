@@ -137,12 +137,12 @@ TerminalApplication=kitty
 shadeSortColumn=true
 
 [Icons]
-Theme=Breeze-Round-Chameleon Dark Icons
+Theme=Tela
 
 [KDE]
 contrast=4
 cursorSize=24
-cursorTheme=breeze_cursors
+cursorTheme=Bibata-Modern-Ice
 
 [KFileDialog Settings]
 Allow Expansion=false
