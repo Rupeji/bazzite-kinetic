@@ -24,24 +24,55 @@ start = [ "workspaces", "wallpaper" ]
 enabled = true
 
 [dock]
+active_monitor_only = false
+active_opacity = 1.0
+active_scale = 1.0
+auto_hide = false
+auto_hide_reveal_delay_ms = 250
 background_opacity = 0.0
+border = "outline_variant"
+border_width = 0.0
+colorize_icons = false
+compositor_blur = false
 concave_edge_corners = false
+cross_axis_padding = 8
 enabled = true
+icon_saturation = 1.0
+icon_shadow = false
+icon_size = 48
+inactive_opacity = 0.85000002384185791
+inactive_scale = 0.85000002384185791
+item_spacing = 6
 launcher_custom_image = "/home/inhumano/Imágenes/Iconos/bazzitescribbled.png"
+launcher_custom_image_colorize = false
+launcher_icon = "grid-dots"
 launcher_position = "start"
+layer = "top"
+magnification = true
 magnification_scale = 1.7000000104308128
+main_axis_padding = 16
 margin_edge = 5
+margin_ends = 0
 pinned = [
     "dev.noctalia.luciole",
     "kitty",
     "com.bambulab.BambuStudio",
     "org.mozilla.firefox",
-    "com.discordapp.Discord",
+    "discord",
     "steam",
     "dev.kineticwe.Settings"
 ]
+position = "bottom"
+radius = 16
+radius_bottom_left = 16
+radius_bottom_right = 16
+radius_top_left = 16
+radius_top_right = 16
 reserve_space = false
+shadow = true
 show_dots = true
+show_instance_count = true
+show_running = true
 smart_auto_hide = true
 
 [location]
