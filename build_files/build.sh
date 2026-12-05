@@ -93,21 +93,22 @@ chmod 755 /usr/libexec/kineticos-install-flatpaks
 cat << 'EOF' > /usr/lib/systemd/system/kineticos-flatpak-installations.service
 [Unit]
 Description=Instalar Flatpaks del sistema declarados por el usuario
-After=network-online.target
+After=graphical.target network-online.target
 Wants=network-online.target
 ConditionPathExists=/usr/bin/flatpak
+ConditionPathExists=!/var/.kineticos-flatpaks-installed
 
 [Service]
-Type=oneshot
+Type=simple
 ExecStart=/usr/libexec/kineticos-install-flatpaks
-RemainAfterExit=yes
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=graphical.target
 EOF
 
+mkdir -p /etc/systemd/system/graphical.target.wants
 ln -sf /usr/lib/systemd/system/kineticos-flatpak-installations.service \
-       /etc/systemd/system/multi-user.target.wants/kineticos-flatpak-installations.service
+       /etc/systemd/system/graphical.target.wants/kineticos-flatpak-installations.service
 
 # 6. Shell, servicios, Luciole por defecto, idioma, teclado y hostname
 sed -i 's|^SHELL=.*|SHELL=/usr/bin/fish|' /etc/default/useradd
@@ -357,6 +358,7 @@ MARKER="$HOME/.local/state/bazzite-kinetic-user-init.done"
 
 for cfg in \
     "$HOME/.config/noctalia-kwe/noctalia-config.toml" \
+    "$HOME/.config/noctalia-kwe/templates.toml" \
     "$HOME/.config/qt5ct/qt5ct.conf" \
     "$HOME/.config/qt6ct/qt6ct.conf"; do
     if [ -f "$cfg" ]; then
@@ -555,7 +557,8 @@ EOF
     # Configuración inicial por defecto antes de crear el usuario en Anaconda
     install -Dm644 /ctx/config.toml /etc/greetd/config.toml
     systemctl enable kineticos-deck-autologin.service
-    systemctl enable greetd.service
+    systemctl disable plasmalogin.service sddm.service 2>/dev/null || true
+    systemctl enable --force greetd.service
 
     # Crear lanzador "Volver al Modo Juego" visible en Noctalia / KineticWE (solo en ediciones Deck/Handheld)
     cat << 'EOF' > /usr/share/applications/volver-a-gamemode.desktop
@@ -582,7 +585,8 @@ kargs = [
 EOF
 else
     install -Dm644 /ctx/config.toml /etc/greetd/config.toml
-    systemctl enable greetd.service
+    systemctl disable plasmalogin.service sddm.service 2>/dev/null || true
+    systemctl enable --force greetd.service
 fi
 systemctl set-default graphical.target
 
