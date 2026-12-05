@@ -13,7 +13,7 @@ end
 # Abreviaciones útiles para gestionar Bazzite cómodamente (Corregidas sin espacios)
 abbr -a actualizar-flatpak 'flatpak update -y'
 abbr -a limpieza           'flatpak uninstall --unused -y && sudo rpm-ostree cleanup -m'
-abbr -a actualizar-sistema 'sudo rpm-ostree upgrade'
+abbr -a actualizar-sistema 'sudo bootc upgrade'
 abbr -a reparar 'sudo rpm-ostree cleanup --repomd'
 abbr -a actualizar-todo    'ujust update'
 
