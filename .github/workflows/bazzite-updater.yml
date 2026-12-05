@@ -21,30 +21,24 @@ jobs:
         run: |
           # 1. Definimos la ruta de la carpeta de recursos (Ruta directa de tu repo)
           DIR_TEST="build_files/recursos"
-          
+
           # Forzamos una limpieza previa de los recursos dinámicos
           rm -f "$DIR_TEST/starship"
           rm -f "$DIR_TEST/gslapper.rpm"
           rm -f "$DIR_TEST/Tela-icon-theme.tar.gz"
           mkdir -p "$DIR_TEST"
-          
+
           echo "📥 Iniciando descargas dinámicas automáticas de todos los recursos..."
-          
-          # 2. DEFINIR LAS URLS CON ESPACIOS PARA BLINDARLAS CONTRA RECORTES DEL CHAT
-          URL_GSLAPPER_ESPACIOS="https://api .github .com /repos /Nomadcxx /gSlapper /releases /latest"
-          URL_TELA_ESPACIOS="https://github .com /vinceliuice /Tela-icon-theme .git"
-          
-          # Limpiamos los espacios internamente en Bash de manera segura
-          API_GSLAPPER=$(echo "$URL_GSLAPPER_ESPACIOS" | tr -d ' ')
-          URL_TELA=$(echo "$URL_TELA_ESPACIOS" | tr -d ' ')
-          
+
+          # 2. DEFINIR LAS URLS
+          API_GSLAPPER="https://api.github.com/repos/Nomadcxx/gSlapper/releases/latest"
+          URL_TELA="https://github.com/vinceliuice/Tela-icon-theme.git"
+          URL_STARSHIP_DOWNLOAD="https://github.com/starship/starship/releases/latest/download/starship-x86_64-unknown-linux-musl.tar.gz"
+
           # =====================================================================
           # A) DESCARGAR STARSHIP PROMPT
           # =====================================================================
           echo " -> Descargando última versión de Starship..."
-          URL_STARSHIP_DIRECTA="https://github .com /starship /starship /releases /latest /download /starship-x86_64-unknown-linux-musl.tar.gz"
-          URL_STARSHIP_DOWNLOAD=$(echo "$URL_STARSHIP_DIRECTA" | tr -d ' ')
-
           if curl -fsSL -o /tmp/starship.tar.gz "$URL_STARSHIP_DOWNLOAD"; then
             tar -xzf /tmp/starship.tar.gz -C /tmp/
             mv /tmp/starship "$DIR_TEST/starship"
@@ -55,13 +49,13 @@ jobs:
             echo " ⚠️ Error descargando Starship."
             exit 1
           fi
-          
+
           # =====================================================================
           # B) DESCARGAR GSLAPPER RPM (CON NOMBRE NEUTRO)
           # =====================================================================
           echo " -> Consultando API de gSlapper..."
           URL_GSLAPPER_DOWNLOAD=$(curl -fsSL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" "$API_GSLAPPER" | jq -r '.assets[]? | select(.name | test("\\.fedora[0-9]+\\.x86_64\\.rpm$")) | .browser_download_url' | sort -V | tail -n 1)
-          
+
           if [ -n "$URL_GSLAPPER_DOWNLOAD" ] && [ "$URL_GSLAPPER_DOWNLOAD" != "null" ]; then
             curl -fsSL -o "$DIR_TEST/gslapper.rpm" "$URL_GSLAPPER_DOWNLOAD"
             echo " ✅ gSlapper RPM guardado."
@@ -69,7 +63,7 @@ jobs:
             echo " ⚠️ Error descargando gSlapper RPM."
             exit 1
           fi
-          
+
           # =====================================================================
           # C) DESCARGAR ICONOS TELA (COMPRESIÓN DINÁMICA)
           # =====================================================================
@@ -77,10 +71,9 @@ jobs:
           rm -rf /tmp/Tela-icon-theme
           git clone --depth 1 "$URL_TELA" /tmp/Tela-icon-theme
           rm -rf /tmp/Tela-icon-theme/.git
-          
+
           echo " -> Empaquetando iconos Tela en Tela-icon-theme.tar.gz..."
-          cd /tmp && tar -czf Tela-icon-theme.tar.gz Tela-icon-theme
-          cd -
+          (cd /tmp && tar -czf Tela-icon-theme.tar.gz Tela-icon-theme)
           mv /tmp/Tela-icon-theme.tar.gz "$DIR_TEST/Tela-icon-theme.tar.gz"
           rm -rf /tmp/Tela-icon-theme
           echo " ✅ Iconos Tela empaquetados."
@@ -90,15 +83,12 @@ jobs:
       # =====================================================================
       - name: Guardar cambios y actualizar el repositorio
         run: |
-          EMAIL_ESPACIOS="github-actions[bot] @users .noreply .github .com"
-          EMAIL_LIMPIO=$(echo "$EMAIL_ESPACIOS" | tr -d ' ')
-          
           git config --global user.name "github-actions[bot]"
-          git config --global user.email "$EMAIL_LIMPIO"
-          
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+
           echo "🚀 Comprobando si hay actualizaciones reales que subir..."
           git add build_files/recursos/
-          
+
           # Hacemos el commit y push usando la sesión nativa de la Action
           if [ -n "$(git status --porcelain)" ]; then
             git commit -m "🔄 chore(deps): bot actualizó recursos locales de la ISO"
