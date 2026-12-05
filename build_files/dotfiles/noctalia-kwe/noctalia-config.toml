@@ -86,7 +86,7 @@ enabled = false
 schema_version = 2
 
 [plugin_settings."nomadcxx/gslapper"]
-video_directory = "/home/inhumano/Pictures/Wallpapers"
+video_directory = "/home/inhumano/Imágenes/Wallpapers"
 
 [plugin_settings."rupeji/audio-molon"]
 bar_height = 375.0
