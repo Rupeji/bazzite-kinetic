@@ -185,12 +185,14 @@ MESA_SHADER_CACHE_MAX_SIZE=12G
 EOF
 fi
 
-# Desactivar ahorro de energía en Wi-Fi para evitar picos de latencia en partidas online
-mkdir -p /etc/NetworkManager/conf.d
-cat << 'EOF' > /etc/NetworkManager/conf.d/99-wifi-powersave.conf
+# Desactivar ahorro de energía en Wi-Fi solo en escritorio (en Deck ahorra batería)
+if [ "$IS_DECK" = false ]; then
+    mkdir -p /etc/NetworkManager/conf.d
+    cat << 'EOF' > /etc/NetworkManager/conf.d/99-wifi-powersave.conf
 [connection]
 wifi.powersave = 2
 EOF
+fi
 
 # THP en modo madvise (beneficia juegos pesados y emuladores en cualquier hardware)
 cat << 'EOF' > /usr/lib/systemd/system/thp-tweaks.service
@@ -238,6 +240,7 @@ EOF
 # Helper universal para Steam/Lutris/Heroic: game-perf %command%
 cat << 'EOF' > /usr/bin/game-perf
 #!/usr/bin/env python3
+import glob
 import os
 import shutil
 import signal
@@ -298,7 +301,21 @@ def release_power_profile(hold):
         pass
 
 
+def on_battery():
+    try:
+        for p in glob.glob("/sys/class/power_supply/*/status"):
+            with open(p, "r") as f:
+                if f.read().strip() == "Discharging":
+                    return True
+    except OSError:
+        pass
+    return False
+
+
 def open_dma_latency():
+    dma_env = os.environ.get("GAME_PERF_DMA")
+    if dma_env == "0" or (dma_env != "1" and on_battery()):
+        return None
     try:
         fd = os.open("/dev/cpu_dma_latency", os.O_WRONLY)
         os.write(fd, struct.pack("i", 0))
@@ -563,7 +580,9 @@ EOF
 polkit.addRule(function(action, subject) {
     if (action.id == "org.freedesktop.systemd1.manage-units" &&
         action.lookup("unit") == "kineticos-gamescope-vt3.service" &&
-        subject.isInGroup("wheel")) {
+        subject.isInGroup("wheel") &&
+        subject.local &&
+        subject.active) {
         return polkit.Result.YES;
     }
 });
