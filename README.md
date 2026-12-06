@@ -328,7 +328,8 @@ verificar_podman() {
 limpiar_todo() {
     echo -e "\n${ROJO}[-] Eliminando directorios temporales y cachés de construcción...${NC}"
     limpiar_temporales_sesion
-    $SUDO rm -rf /var/tmp/.cocinaisos-build-* "$HOME/.cache/.cocinaisos-build-"* "$RUTA_DESTINO/CustomBazzite" /tmp/bazzite-kinetic-builder-config.toml 2>/dev/null || true
+    $SUDO rm -rf /var/tmp/.cocinaisos-build-* "$HOME/.cache/.cocinaisos-build-"* \
+        /tmp/bazzite-kinetic-builder-config.toml /tmp/bazzite-kinetic-bib-tmp-* 2>/dev/null || true
 
     if command -v podman &> /dev/null; then
         $SUDO podman rmi -f "$TEMP_IMAGE" &>/dev/null || true
