@@ -144,15 +144,8 @@ chmod 644 /etc/hostname
 cat << 'EOF' > /etc/machine-info
 PRETTY_HOSTNAME="Bazzite"
 DEPLOYMENT="production"
-CHASSIS="desktop"
 EOF
 chmod 644 /etc/machine-info
-
-# Purga de documentación e idiomas ajenos a es/en
-rm -rf /usr/share/doc/* /usr/share/man/* /usr/share/info/* /usr/share/gnome/help/*
-find /usr/share/myspell/ -type f ! -name '*es*' ! -name '*en*' -delete 2>/dev/null || true
-find /usr/share/hunspell/ -type f ! -name '*es*' ! -name '*en*' -delete 2>/dev/null || true
-find /usr/share/locale/ -maxdepth 1 -type d ! -name 'locale' ! -name 'es' ! -name 'es_ES' ! -name 'en' ! -name 'en_US' ! -name 'en_GB' -exec rm -rf {} + 2>/dev/null || true
 
 # =====================================================================
 # 6.1 Optimizaciones Gaming Universales (AMD / NVIDIA / Cualquier RAM)
@@ -172,9 +165,9 @@ EOF
 # Planificadores de E/S óptimos por tipo de disco (NVMe=none, SSD=mq-deadline, HDD=bfq)
 mkdir -p /etc/udev/rules.d
 cat << 'EOF' > /etc/udev/rules.d/60-ioschedulers.rules
-ACTION=="add|change", KERNEL=="nvme[0-9]*n[0-9]*", ATTR{queue/scheduler}="none"
-ACTION=="add|change", KERNEL=="sd[a-z]*|mmcblk[0-9]*", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="mq-deadline"
-ACTION=="add|change", KERNEL=="sd[a-z]*", ATTR{queue/rotational}=="1", ATTR{queue/scheduler}="bfq"
+ACTION=="add|change", ENV{DEVTYPE}=="disk", KERNEL=="nvme[0-9]*n[0-9]*", ATTR{queue/scheduler}="none"
+ACTION=="add|change", ENV{DEVTYPE}=="disk", KERNEL=="sd[a-z]|mmcblk[0-9]*", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="mq-deadline"
+ACTION=="add|change", ENV{DEVTYPE}=="disk", KERNEL=="sd[a-z]", ATTR{queue/rotational}=="1", ATTR{queue/scheduler}="bfq"
 EOF
 
 # Caché de shaders ampliada según GPU (AMD/Intel vs NVIDIA)
