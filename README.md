@@ -172,7 +172,7 @@ seleccionar_workdir() {
         if es_fs_posix "$fs_base" && [ "$fs_base" != "tmpfs" ]; then
             local libre
             libre=$(obtener_espacio_libre_gb "$base")
-            if [ "$libre" -gt "$mejor_espacio" ]; then
+            if [ -n "$libre" ] && [ "$libre" -gt "$mejor_espacio" ]; then
                 mejor_espacio="$libre"
                 mejor_base="$base"
             fi
