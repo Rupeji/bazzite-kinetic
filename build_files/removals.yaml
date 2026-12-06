@@ -1,0 +1,95 @@
+description: Remove Bazzite gaming apps, KDE desktop, and unwanted packages
+remove:
+  # Bazzite gaming & Android apps
+  - lutris
+  - waydroid-nvidia
+  - waydroid-nvidia-selinux
+  - waydroid
+  - waydroid-selinux
+  - input-remapper
+  #- cardwire
+
+  # Bazzite-specific tools
+  - bazzite-portal
+  - bazzite-updater
+  - bazaar
+  - krunner-bazaar
+  - msedit
+  - webapp-manager-master.mint22
+
+  # KDE Plasma Desktop & Apps (replaced by KineticWE)
+  - plasma-desktop
+  - plasma-workspace
+  - kwin
+  - plasma-systemmonitor
+  - plasma-browser-integration
+  - plasma-pa
+  - plasma-breeze
+  - plasma-systemsettings
+  - kde-connect
+  - kdeconnectd
+  - kde-connect-libs
+  - ark
+  - krfb
+  - krdc
+  - kfind
+  - kwrite
+  - konsole
+  - kate
+
+  # ROM Properties & MariaDB
+  - rom-properties
+  - rom-properties-common
+  - rom-properties-kf6
+  - rom-properties-utils
+  - mariadb
+  - mariadb-server
+
+  # Idiomas extra e IBus (solo usamos es/en)
+  - glibc-all-langpacks
+  - ibus
+
+  # Intel GPU, media, compute & power (no necesarios en AMD/NVIDIA)
+#  - intel-igc
+#  - intel-mediasdk
+#  - intel-opencl
+#  - intel-vaapi-driver
+#  - intel-vpl-gpu-rt
+#  - libva-intel-media-driver
+#  - intel-lpmd
+#  - thermald
+#  - intel-gpu-firmware
+#  - intel-npu-firmware
+#  - intel-vsc-firmware
+
+  # Impresión y escáneres
+  - cups
+  - cups-browsed
+  - braille-printer-app
+  - c2esp
+  - dymo-cups-drivers
+  - ghostscript
+  - gutenprint
+  - gutenprint-cups
+  - hplip
+  - ipp-usb
+  - mpage
+  - paps
+  - plasma-print-manager
+  - printer-driver-brlaser
+  - ptouch-driver
+  - sane-backends
+  - splix
+  - uld
+
+  # Biometría y accesibilidad
+  - fprintd
+  - fprintd-pam
+  - espeak-ng
+  - orca
+  - brltty
+  
+  # Otros
+  - kdebugsettings
+  - kjournald
+  - dolphin

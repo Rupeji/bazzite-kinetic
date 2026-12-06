@@ -1,0 +1,628 @@
+#!/usr/bin/env bash
+set -ouex pipefail
+
+# Detectar hardware/edición de la imagen base
+IS_NVIDIA=false
+if [ -e /usr/bin/nvidia-smi ] || compgen -G "/usr/share/nvidia/nvidia-application-profiles-*-rc" > /dev/null; then
+    IS_NVIDIA=true
+fi
+
+IS_DECK=false
+if [ -x /usr/bin/gamescope-session-plus ] || [ -f /usr/lib/sddm/sddm.conf.d/holo.conf ]; then
+    IS_DECK=true
+fi
+echo "==> Variante detectada: IS_NVIDIA=${IS_NVIDIA}, IS_DECK=${IS_DECK}"
+
+# 1. Repositorios COPR (KineticWE y Luciole) y caché única
+dnf5 copr enable -y theblackdon/kwee
+dnf5 copr enable -y lemmy/favorites
+dnf5 makecache --refresh
+
+# Instalar paquetes de idioma antes de purgar glibc-all-langpacks
+dnf5 install -y --allowerasing glibc-langpack-es glibc-langpack-en
+
+# 2. Purga de Homebrew
+echo "==> Purgando ecosistema de Homebrew..."
+systemctl disable brew-setup.service brew-update.timer brew-upgrade.timer || true
+rm -rf /var/home/linuxbrew /usr/share/ublue-os/homebrew
+rm -f /usr/share/homebrew.tar.zst \
+      /usr/lib/systemd/system/brew-* \
+      /usr/lib/systemd/system-preset/01-homebrew.preset \
+      /etc/profile.d/brew* \
+      /usr/share/fish/vendor_conf.d/ublue-brew.fish \
+      /usr/share/fish/completions/brew.fish \
+      /usr/share/applications/bbrew.desktop \
+      /usr/bin/bbrew-helper \
+      /usr/share/ublue-os/bbrew.png \
+      /usr/share/ublue-os/announcements/sunshine-brew.msg.json \
+      /etc/security/limits.d/30-brew-limits.conf \
+      /usr/etc/security/limits.d/30-brew-limits.conf
+
+# 2.1 Limpiezas previas y purga desde removals.yaml
+rm -rf /usr/share/applications/Waydroid
+rm -f /usr/share/applications/waydroid-* \
+      /usr/libexec/waydroid-container-restart \
+      /usr/libexec/waydroid-container-start \
+      /usr/libexec/waydroid-container-stop \
+      /usr/libexec/waydroid-fix-controllers \
+      /usr/share/applications/discourse.desktop \
+      /usr/share/applications/bazzite-documentation.desktop \
+      /usr/share/applications/system-update.desktop \
+      /usr/share/applications/steamos-nested-desktop.desktop \
+      /usr/bin/steamos-nested-desktop
+
+
+PAQUETES_BORRAR=$(python3 -c "
+pkgs = []
+in_remove = False
+with open('/ctx/removals.yaml', 'r') as f:
+    for line in f:
+        s = line.strip()
+        if s.startswith('remove:'):
+            in_remove = True
+            continue
+        if in_remove:
+            if s.startswith('- '):
+                pkg = s[2:].split('#')[0].strip()
+                if pkg:
+                    pkgs.append(pkg)
+            elif s and not s.startswith('#'):
+                break
+print(' '.join(pkgs))
+")
+
+if [ -n "${PAQUETES_BORRAR// /}" ]; then
+    dnf5 -y remove $PAQUETES_BORRAR
+fi
+
+# 3. Instalación consolidada (paquetes + gSlapper local)
+PAQUETES_INSTALAR=$(grep -vE '^[[:space:]]*(#|$)' /ctx/paquetes_a_instalar.txt | tr '\n' ' ')
+if [ -n "${PAQUETES_INSTALAR// /}" ]; then
+    dnf5 -y install --allow-downgrade --allowerasing $PAQUETES_INSTALAR /ctx/recursos/gslapper.rpm
+elif [ -f /ctx/recursos/gslapper.rpm ]; then
+    dnf5 -y install /ctx/recursos/gslapper.rpm
+fi
+
+# 4. Terminal, fuentes, temas y dotfiles
+bash /ctx/terminal.sh
+
+# 5. Servicio de primer arranque para Flatpaks
+cp /ctx/install-flatpaks.sh /usr/libexec/kineticos-install-flatpaks
+chmod 755 /usr/libexec/kineticos-install-flatpaks
+
+cat << 'EOF' > /usr/lib/systemd/system/kineticos-flatpak-installations.service
+[Unit]
+Description=Instalar Flatpaks del sistema declarados por el usuario
+After=graphical.target network-online.target
+Wants=network-online.target
+ConditionPathExists=/usr/bin/flatpak
+ConditionPathExists=!/var/.kineticos-flatpaks-installed
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/kineticos-install-flatpaks
+
+[Install]
+WantedBy=graphical.target
+EOF
+
+mkdir -p /etc/systemd/system/graphical.target.wants
+ln -sf /usr/lib/systemd/system/kineticos-flatpak-installations.service \
+       /etc/systemd/system/graphical.target.wants/kineticos-flatpak-installations.service
+
+# 6. Shell, servicios, Luciole por defecto, idioma, teclado y hostname
+sed -i 's|^SHELL=.*|SHELL=/usr/bin/fish|' /etc/default/useradd
+if [ -f /usr/lib/systemd/system/podman.socket ]; then
+    mkdir -p /etc/systemd/system/sockets.target.wants
+    ln -sf /usr/lib/systemd/system/podman.socket /etc/systemd/system/sockets.target.wants/podman.socket
+else
+    echo "AVISO: podman.socket no encontrado en la imagen base." >&2
+fi
+
+# Asociar carpetas (inode/directory) a Luciole por defecto en todo el sistema
+mkdir -p /etc/xdg
+cat << 'EOF' > /etc/xdg/mimeapps.list
+[Default Applications]
+inode/directory=dev.noctalia.luciole.desktop
+EOF
+chmod 644 /etc/xdg/mimeapps.list
+
+echo 'LANG=es_ES.UTF-8' > /etc/locale.conf
+chmod 644 /etc/locale.conf
+
+mkdir -p /etc/X11/xorg.conf.d
+cat << 'EOF' > /etc/X11/xorg.conf.d/00-keyboard.conf
+Section "InputClass"
+    Identifier "system-keyboard"
+    MatchIsKeyboard "on"
+    Option "XkbLayout" "es"
+EndSection
+EOF
+
+echo 'bazzite' > /etc/hostname
+chmod 644 /etc/hostname
+cat << 'EOF' > /etc/machine-info
+PRETTY_HOSTNAME="Bazzite"
+DEPLOYMENT="production"
+CHASSIS="desktop"
+EOF
+chmod 644 /etc/machine-info
+
+# Purga de documentación e idiomas ajenos a es/en
+rm -rf /usr/share/doc/* /usr/share/man/* /usr/share/info/* /usr/share/gnome/help/*
+find /usr/share/myspell/ -type f ! -name '*es*' ! -name '*en*' -delete 2>/dev/null || true
+find /usr/share/hunspell/ -type f ! -name '*es*' ! -name '*en*' -delete 2>/dev/null || true
+find /usr/share/locale/ -maxdepth 1 -type d ! -name 'locale' ! -name 'es' ! -name 'es_ES' ! -name 'en' ! -name 'en_US' ! -name 'en_GB' -exec rm -rf {} + 2>/dev/null || true
+
+# =====================================================================
+# 6.1 Optimizaciones Gaming Universales (AMD / NVIDIA / Cualquier RAM)
+# =====================================================================
+echo "Aplicando optimizaciones gaming universales compatibles con Bazzite..."
+
+# Red (BBR + FQ) y Watchdog desactivado (sin pisar sysctls nativos de Bazzite)
+mkdir -p /etc/sysctl.d
+cat << 'EOF' > /etc/sysctl.d/99-gaming-kinetic.conf
+kernel.nmi_watchdog = 0
+net.core.default_qdisc = fq
+net.ipv4.tcp_congestion_control = bbr
+net.core.netdev_max_backlog = 16384
+net.ipv4.tcp_fastopen = 3
+EOF
+
+# Planificadores de E/S óptimos por tipo de disco (NVMe=none, SSD=mq-deadline, HDD=bfq)
+mkdir -p /etc/udev/rules.d
+cat << 'EOF' > /etc/udev/rules.d/60-ioschedulers.rules
+ACTION=="add|change", KERNEL=="nvme[0-9]*n[0-9]*", ATTR{queue/scheduler}="none"
+ACTION=="add|change", KERNEL=="sd[a-z]*|mmcblk[0-9]*", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="mq-deadline"
+ACTION=="add|change", KERNEL=="sd[a-z]*", ATTR{queue/rotational}=="1", ATTR{queue/scheduler}="bfq"
+EOF
+
+# Caché de shaders ampliada según GPU (AMD/Intel vs NVIDIA)
+mkdir -p /etc/environment.d
+if [ "$IS_NVIDIA" = true ]; then
+    cat << 'EOF' > /etc/environment.d/90-gaming-shaders.conf
+__GL_SHADER_DISK_CACHE=1
+__GL_SHADER_DISK_CACHE_SIZE=10737418240
+__GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1
+MESA_SHADER_CACHE_MAX_SIZE=12G
+EOF
+else
+    cat << 'EOF' > /etc/environment.d/90-gaming-shaders.conf
+MESA_SHADER_CACHE_MAX_SIZE=12G
+EOF
+fi
+
+# Desactivar ahorro de energía en Wi-Fi para evitar picos de latencia en partidas online
+mkdir -p /etc/NetworkManager/conf.d
+cat << 'EOF' > /etc/NetworkManager/conf.d/99-wifi-powersave.conf
+[connection]
+wifi.powersave = 2
+EOF
+
+# THP en modo madvise (beneficia juegos pesados y emuladores en cualquier hardware)
+cat << 'EOF' > /usr/lib/systemd/system/thp-tweaks.service
+[Unit]
+Description=Transparent Hugepage tweaks (madvise mode)
+DefaultDependencies=no
+After=sysinit.target local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'echo madvise > /sys/kernel/mm/transparent_hugepage/enabled'
+ExecStart=/bin/sh -c 'echo defer+madvise > /sys/kernel/mm/transparent_hugepage/defrag'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl enable thp-tweaks.service
+
+# Scheduler sched_ext (scx_lavd en modo Gaming: funciona en AMD e Intel)
+mkdir -p /etc/scx_loader
+cat << 'EOF' > /etc/scx_loader/config.toml
+default_sched = "scx_lavd"
+default_mode = "Gaming"
+EOF
+if [ -f /usr/lib/systemd/system/scx_loader.service ]; then
+    systemctl enable scx_loader.service
+else
+    echo "AVISO: scx_loader.service no existe en la imagen base; se omite." >&2
+fi
+
+# Audio sin chasquidos (desactivar powersave HDA) y prioridad en tiempo real (estilo CachyOS)
+mkdir -p /etc/modprobe.d /etc/security/limits.d
+cat << 'EOF' > /etc/modprobe.d/99-audio-powersave.conf
+options snd_hda_intel power_save=0
+EOF
+
+cat << 'EOF' > /etc/security/limits.d/99-realtime-privileges.conf
+@audio   -  rtprio     98
+@audio   -  memlock    unlimited
+@wheel   -  rtprio     98
+@wheel   -  memlock    unlimited
+EOF
+
+# Helper universal para Steam/Lutris/Heroic: game-perf %command%
+cat << 'EOF' > /usr/bin/game-perf
+#!/usr/bin/env python3
+import os
+import shutil
+import signal
+import struct
+import subprocess
+import sys
+
+
+def hold_power_profile():
+    try:
+        from gi.repository import Gio, GLib
+
+        bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+        for name, path in (
+            ("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles"),
+            ("net.hadess.PowerProfiles", "/net/hadess/PowerProfiles"),
+        ):
+            try:
+                res = bus.call_sync(
+                    name,
+                    path,
+                    name,
+                    "HoldProfile",
+                    GLib.Variant("(sss)", ("performance", "Gaming via game-perf", "game-perf")),
+                    GLib.VariantType("(u)"),
+                    Gio.DBusCallFlags.NONE,
+                    2000,
+                    None,
+                )
+                cookie = res.unpack()[0]
+                return bus, name, path, cookie
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return None
+
+
+def release_power_profile(hold):
+    if not hold:
+        return
+    bus, name, path, cookie = hold
+    try:
+        from gi.repository import Gio, GLib
+
+        bus.call_sync(
+            name,
+            path,
+            name,
+            "ReleaseProfile",
+            GLib.Variant("(u)", (cookie,)),
+            None,
+            Gio.DBusCallFlags.NONE,
+            2000,
+            None,
+        )
+    except Exception:
+        pass
+
+
+def open_dma_latency():
+    try:
+        fd = os.open("/dev/cpu_dma_latency", os.O_WRONLY)
+        os.write(fd, struct.pack("i", 0))
+        return fd
+    except OSError:
+        return None
+
+
+def main():
+    if len(sys.argv) < 2:
+        print("Uso: game-perf <comando> [args...]", file=sys.stderr)
+        sys.exit(1)
+
+    cmd = sys.argv[1:]
+    if shutil.which("gamemoderun"):
+        cmd = ["gamemoderun", *cmd]
+
+    hold = hold_power_profile()
+    dma_fd = open_dma_latency()
+    proc = None
+
+    def handle_signal(signum, _frame):
+        if proc and proc.poll() is None:
+            proc.send_signal(signum)
+
+    signal.signal(signal.SIGTERM, handle_signal)
+    signal.signal(signal.SIGHUP, handle_signal)
+
+    try:
+        proc = subprocess.Popen(cmd)
+        sys.exit(proc.wait())
+    finally:
+        if dma_fd is not None:
+            try:
+                os.close(dma_fd)
+            except OSError:
+                pass
+        release_power_profile(hold)
+
+if __name__ == "__main__":
+    main()
+EOF
+chmod 755 /usr/bin/game-perf
+
+# Permitir a sesiones locales activas (uaccess) y grupo wheel usar /dev/cpu_dma_latency en game-perf
+cat << 'EOF' > /etc/udev/rules.d/65-cpu-dma-latency.rules
+KERNEL=="cpu_dma_latency", SUBSYSTEM=="misc", GROUP="wheel", MODE="0660", TAG+="uaccess"
+EOF
+
+# Deshabilitar servicios innecesarios (avahi se mantiene activo para Bambu Studio en LAN)
+systemctl disable iscsi-onboot.service iscsi-starter.service 2>/dev/null || true
+systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
+# =====================================================================
+# Adaptar rutas de dotfiles (/home/inhumano -> $HOME real) por usuario
+# =====================================================================
+cat << 'EOF' > /usr/libexec/bazzite-kinetic-user-init
+#!/usr/bin/env bash
+set -euo pipefail
+
+MARKER="$HOME/.local/state/bazzite-kinetic-user-init.done"
+[ -f "$MARKER" ] && exit 0
+
+for cfg in \
+    "$HOME/.config/noctalia-kwe/noctalia-config.toml" \
+    "$HOME/.config/noctalia-kwe/templates.toml" \
+    "$HOME/.config/qt5ct/qt5ct.conf" \
+    "$HOME/.config/qt6ct/qt6ct.conf"; do
+    if [ -f "$cfg" ]; then
+        sed -i "s|/home/inhumano|$HOME|g" "$cfg"
+    fi
+done
+
+mkdir -p "$(dirname "$MARKER")"
+touch "$MARKER"
+EOF
+chmod 755 /usr/libexec/bazzite-kinetic-user-init
+
+mkdir -p /usr/lib/systemd/user /etc/systemd/user/default.target.wants
+cat << 'EOF' > /usr/lib/systemd/user/bazzite-kinetic-user-init.service
+[Unit]
+Description=Adaptar rutas de dotfiles de Bazzite Kinetic al usuario actual
+ConditionPathExists=!%h/.local/state/bazzite-kinetic-user-init.done
+Before=graphical-session-pre.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/bazzite-kinetic-user-init
+RemainAfterExit=yes
+
+[Install]
+WantedBy=default.target
+EOF
+
+ln -sf /usr/lib/systemd/user/bazzite-kinetic-user-init.service \
+       /etc/systemd/user/default.target.wants/bazzite-kinetic-user-init.service
+
+# 7. Greeter (greetd + noctalia-greeter), Plymouth off y perfil NVIDIA Wayland
+mkdir -p /usr/lib/bootc/kargs.d
+cat << 'EOF' > /usr/lib/bootc/kargs.d/00-kinetic.toml
+kargs = [
+  "plymouth.enable=0",
+  "split_lock_detect=off"
+]
+EOF
+
+# Aplicar perfil de NVIDIA solo si el driver NVIDIA está presente en la imagen base
+if compgen -G "/usr/share/nvidia/nvidia-application-profiles-*-rc" > /dev/null; then
+    echo "==> Detectada base NVIDIA: aplicando perfiles Wayland para KineticWE y Noctalia..."
+    mkdir -p /etc/nvidia/nvidia-application-profiles-rc.d
+    cat << 'EOF' > /etc/nvidia/nvidia-application-profiles-rc.d/50-limit-free-buffer-pool-in-wayland-compositors.json
+{
+    "rules": [
+        {
+            "pattern": {
+                "feature": "procname",
+                "matches": "kinetic-we"
+            },
+            "profile": "KineticWE Compositor Profile"
+        },
+        {
+            "pattern": {
+                "feature": "procname",
+                "matches": "noctalia-kwe"
+            },
+            "profile": "Limit Free Buffer Pool On Wayland Compositors"
+        }
+    ],
+    "profiles": [
+        {
+            "name": "KineticWE Compositor Profile",
+            "settings": [
+                {
+                    "key": "GLVidHeapReuseRatio",
+                    "value": 0
+                },
+                {
+                    "key": "HWSTATE_PER_CTX",
+                    "value": 2
+                }
+            ]
+        },
+        {
+            "name": "Limit Free Buffer Pool On Wayland Compositors",
+            "settings": [
+                {
+                    "key": "GLVidHeapReuseRatio",
+                    "value": 0
+                }
+            ]
+        }
+    ]
+}
+EOF
+    chmod 644 /etc/nvidia/nvidia-application-profiles-rc.d/50-limit-free-buffer-pool-in-wayland-compositors.json
+fi
+
+# Configuración común de noctalia-greeter para ambas ediciones
+mkdir -p /usr/share/kineticos
+cat << 'EOF' > /usr/share/kineticos/greeter.toml
+[appearance]
+scheme = "Noctalia"
+EOF
+
+install -Dm644 /ctx/bazzite-kinetic-tmpfiles.conf /usr/lib/tmpfiles.d/bazzite-kinetic-tmpfiles.conf
+if ! command -v semanage >/dev/null 2>&1; then
+    dnf5 -y install policycoreutils-python-utils
+fi
+if ! semanage fcontext -a -t xdm_var_lib_t '/var/lib/noctalia-greeter(/.*)?'; then
+    echo "AVISO: semanage fcontext no pudo aplicarse durante el build (normal si el runner no usa SELinux)." >&2
+fi
+
+if [ "$IS_DECK" = true ]; then
+    # Script que detecta el usuario real creado en Anaconda y configura tanto el autologin inicial como el servicio TTY3
+    cat << 'EOF' > /usr/libexec/kineticos-deck-autologin
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Buscar el primer usuario humano (UID >= 1000 y < 60000)
+DECK_USER=$(awk -F: '$3 >= 1000 && $3 < 60000 {print $1; exit}' /etc/passwd)
+if [ -z "$DECK_USER" ]; then
+    exit 0
+fi
+DECK_UID=$(id -u "$DECK_USER")
+
+# Detectar si la imagen base usa OpenGamepadUI (ogui-steam) o el clásico (steam)
+SESSION_ARG="steam"
+DESKTOP_SESSION_NAME="gamescope-session-steam"
+if [ -f /usr/share/wayland-sessions/gamescope-session-ogui-steam.desktop ]; then
+    SESSION_ARG="ogui-steam"
+    DESKTOP_SESSION_NAME="gamescope-session-ogui-steam"
+fi
+
+cat << GREETD_EOF > /etc/greetd/config.toml
+[terminal]
+vt = 2
+
+[initial_session]
+command = "/usr/bin/gamescope-session-plus ${SESSION_ARG}"
+user = "${DECK_USER}"
+
+[default_session]
+command = "/usr/bin/noctalia-greeter-session -- --session KineticWE"
+user = "greetd"
+GREETD_EOF
+
+# Servicio dedicado en TTY3 para volver al Modo Juego 100% nativo sin reiniciar el PC
+cat << UNIT_EOF > /etc/systemd/system/kineticos-gamescope-vt3.service
+[Unit]
+Description=Steam Gaming Mode Nativo en TTY3
+After=systemd-user-sessions.service
+
+[Service]
+Type=simple
+User=${DECK_USER}
+PAMName=login
+TTYPath=/dev/tty3
+TTYReset=yes
+TTYVHangup=yes
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+Environment=XDG_RUNTIME_DIR=/run/user/${DECK_UID}
+Environment=XDG_SESSION_TYPE=wayland
+Environment=XDG_CURRENT_DESKTOP=gamescope
+Environment=DESKTOP_SESSION=${DESKTOP_SESSION_NAME}
+ExecStartPre=+/usr/bin/chvt 3
+ExecStart=/bin/sh -c 'systemctl --user stop gamescope-session-plus@steam.service gamescope-session-plus@ogui-steam.service 2>/dev/null || true; systemctl --user reset-failed gamescope-session-plus@steam.service gamescope-session-plus@ogui-steam.service 2>/dev/null || true; systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY; exec /usr/bin/gamescope-session-plus ${SESSION_ARG}'
+ExecStopPost=+/bin/sh -c '/usr/bin/chvt 2; sleep 0.5; su - ${DECK_USER} -c "XDG_RUNTIME_DIR=/run/user/${DECK_UID} systemctl --user restart kineticwe-shell.service" || true'
+
+[Install]
+WantedBy=multi-user.target
+UNIT_EOF
+
+systemctl daemon-reload
+EOF
+    chmod 755 /usr/libexec/kineticos-deck-autologin
+
+    cat << 'EOF' > /etc/systemd/system/kineticos-deck-autologin.service
+[Unit]
+Description=Configurar autologin en Steam Gaming Mode para usuario Deck
+Before=greetd.service
+After=systemd-user-sessions.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/kineticos-deck-autologin
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+    # Helper ejecutable sin argumentos para el lanzador .desktop
+    cat << 'EOF' > /usr/libexec/ir-a-gamemode
+#!/usr/bin/env bash
+exec /usr/bin/systemctl start --no-block kineticos-gamescope-vt3.service
+EOF
+    chmod 755 /usr/libexec/ir-a-gamemode
+
+    # Regla Polkit para permitir lanzar kineticos-gamescope-vt3.service sin contraseña
+    cat << 'EOF' > /etc/polkit-1/rules.d/50-kineticos-gamemode.rules
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" &&
+        action.lookup("unit") == "kineticos-gamescope-vt3.service" &&
+        subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
+});
+EOF
+
+    # Desactivar el servicio de autologin SDDM de Bazzite (usamos greetd + kineticos-deck-autologin)
+    systemctl disable bazzite-autologin.service 2>/dev/null || true
+
+    # Configuración inicial por defecto antes de crear el usuario en Anaconda
+    install -Dm644 /ctx/config.toml /etc/greetd/config.toml
+    systemctl enable kineticos-deck-autologin.service
+    systemctl disable plasmalogin.service sddm.service 2>/dev/null || true
+    systemctl enable --force greetd.service
+
+    # Crear lanzador "Volver al Modo Juego" visible en Noctalia / KineticWE (solo en ediciones Deck/Handheld)
+    cat << 'EOF' > /usr/share/applications/volver-a-gamemode.desktop
+[Desktop Entry]
+Name=Volver al Modo Juego
+Name[en]=Return to Gaming Mode
+Comment=Entrar en Steam Gaming Mode nativo sin reiniciar
+Comment[en]=Enter native Steam Gaming Mode without rebooting
+Exec=/usr/libexec/ir-a-gamemode
+Icon=input-gaming
+Terminal=false
+Type=Application
+Categories=Game;System;
+EOF
+
+    # Anclar "Volver al Modo Juego" al dock de Noctalia (solo en ediciones Deck/Handheld)
+    CFG_NOCTALIA="/etc/skel/.config/noctalia-kwe/noctalia-config.toml"
+    if grep -q '"dev.kineticwe.Settings"' "$CFG_NOCTALIA"; then
+        sed -i 's/"dev.kineticwe.Settings"/"dev.kineticwe.Settings",\n    "volver-a-gamemode"/' "$CFG_NOCTALIA"
+        python3 -c "import tomllib; tomllib.load(open('$CFG_NOCTALIA', 'rb'))"
+    else
+        echo "ERROR: No se encontró 'dev.kineticwe.Settings' en $CFG_NOCTALIA" >&2
+        exit 1
+    fi
+
+    # Ahorro de batería en reposo para handhelds (estilo CachyOS Deckify)
+    cat << 'EOF' > /usr/lib/bootc/kargs.d/10-kinetic-handheld.toml
+kargs = [
+  "rcutree.enable_rcu_lazy=1"
+]
+EOF
+else
+    install -Dm644 /ctx/config.toml /etc/greetd/config.toml
+    systemctl disable plasmalogin.service sddm.service 2>/dev/null || true
+    systemctl enable --force greetd.service
+fi
+systemctl set-default graphical.target
+
+# 8. Limpieza final para bootc
+dnf5 clean all
+rm -rf /var/cache/dnf /var/cache/yum /run/dnf /run/selinux-policy /var/tmp/* /var/lib/dnf/repos
+rm -f /var/lib/authselect/checksum

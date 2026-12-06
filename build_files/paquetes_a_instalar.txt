@@ -1,0 +1,18 @@
+# === APLICACIONES A INSTALAR ===
+
+# ESCRITORIO Y GREETER
+kineticwe
+kineticwe-greeter
+
+# TEMAS QT
+qt5ct
+qt6ct
+
+# APLICACIONES
+firefox
+kitty
+luciole-git
+gvfs-smb
+loupe
+gnome-text-editor
+mediawriter
