@@ -1,0 +1,2 @@
+# Esto hace que https://gitingest.com/ ignore la carpeta recursos
+build_files/recursos/*
