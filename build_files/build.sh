@@ -24,10 +24,11 @@ dnf5 install -y --allowerasing glibc-langpack-es glibc-langpack-en
 # 2. Purga de Homebrew
 echo "==> Purgando ecosistema de Homebrew..."
 systemctl disable brew-setup.service brew-update.timer brew-upgrade.timer || true
-rm -rf /var/home/linuxbrew /usr/share/ublue-os/homebrew
+rm -rf /usr/share/ublue-os/homebrew /usr/share/homebrew
 rm -f /usr/share/homebrew.tar.zst \
       /usr/lib/systemd/system/brew-* \
       /usr/lib/systemd/system-preset/01-homebrew.preset \
+      /usr/lib/tmpfiles.d/homebrew.conf \
       /etc/profile.d/brew* \
       /usr/share/fish/vendor_conf.d/ublue-brew.fish \
       /usr/share/fish/completions/brew.fish \
@@ -35,8 +36,7 @@ rm -f /usr/share/homebrew.tar.zst \
       /usr/bin/bbrew-helper \
       /usr/share/ublue-os/bbrew.png \
       /usr/share/ublue-os/announcements/sunshine-brew.msg.json \
-      /etc/security/limits.d/30-brew-limits.conf \
-      /usr/etc/security/limits.d/30-brew-limits.conf
+      /etc/security/limits.d/30-brew-limits.conf
 
 # 2.1 Limpiezas previas y purga desde removals.yaml
 rm -rf /usr/share/applications/Waydroid
