@@ -368,6 +368,8 @@ EOF
 # Deshabilitar servicios innecesarios (avahi se mantiene activo para Bambu Studio en LAN)
 systemctl disable iscsi-onboot.service iscsi-starter.service 2>/dev/null || true
 systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
+systemctl disable ublue-update.timer ublue-update.service rpm-ostreed-automatic.timer 2>/dev/null || true
+systemctl mask bazzite-hardware-setup.service 2>/dev/null || true
 # =====================================================================
 # Adaptar rutas de dotfiles (/home/inhumano -> $HOME real) por usuario
 # =====================================================================
