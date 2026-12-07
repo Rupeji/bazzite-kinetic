@@ -488,7 +488,7 @@ if ! semanage fcontext -a -t xdm_var_lib_t '/var/lib/noctalia-greeter(/.*)?'; th
 fi
 
 if [ "$IS_DECK" = true ]; then
-    # Script que detecta el usuario real creado en Anaconda y configura tanto el autologin inicial como el servicio TTY3
+    # Script que detecta el usuario real creado en Anaconda y prepara greetd en VT2 (sesión única sin doble compositor)
     cat << 'EOF' > /usr/libexec/kineticos-deck-autologin
 #!/usr/bin/env bash
 set -euo pipefail
@@ -498,17 +498,37 @@ DECK_USER=$(awk -F: '$3 >= 1000 && $3 < 60000 {print $1; exit}' /etc/passwd)
 if [ -z "$DECK_USER" ]; then
     exit 0
 fi
-DECK_UID=$(id -u "$DECK_USER")
 
 # Detectar si la imagen base usa OpenGamepadUI (ogui-steam) o el clásico (steam)
 SESSION_ARG="steam"
-DESKTOP_SESSION_NAME="gamescope-session-steam"
 if [ -f /usr/share/wayland-sessions/gamescope-session-ogui-steam.desktop ]; then
     SESSION_ARG="ogui-steam"
-    DESKTOP_SESSION_NAME="gamescope-session-ogui-steam"
 fi
 
-cat << GREETD_EOF > /etc/greetd/config.toml
+# Guardar variables para el helper de cambio rápido entre Modo Juego y Escritorio
+mkdir -p /etc/kineticos
+cat << STATE_EOF > /etc/kineticos/deck-session.env
+DECK_USER="${DECK_USER}"
+SESSION_ARG="${SESSION_ARG}"
+STATE_EOF
+
+# Configurar greetd para arrancar en Modo Juego (initial_session) y caer a KineticWE al salir al escritorio (default_session)
+/usr/libexec/kineticos-set-session gamemode
+EOF
+    chmod 755 /usr/libexec/kineticos-deck-autologin
+
+    # Helper privilegiado que reescribe /etc/greetd/config.toml según el modo deseado (gamemode o desktop)
+    cat << 'EOF' > /usr/libexec/kineticos-set-session
+#!/usr/bin/env bash
+set -euo pipefail
+
+MODE="${1:-gamemode}"
+[ -f /etc/kineticos/deck-session.env ] || exit 0
+# shellcheck source=/dev/null
+source /etc/kineticos/deck-session.env
+
+if [ "$MODE" = "gamemode" ]; then
+    cat << GREETD_EOF > /etc/greetd/config.toml
 [terminal]
 vt = 2
 
@@ -517,41 +537,32 @@ command = "/usr/bin/gamescope-session-plus ${SESSION_ARG}"
 user = "${DECK_USER}"
 
 [default_session]
-command = "/usr/bin/noctalia-greeter-session -- --session KineticWE"
-user = "greetd"
+command = "/usr/bin/kinetic-we"
+user = "${DECK_USER}"
 GREETD_EOF
+else
+    cat << GREETD_EOF > /etc/greetd/config.toml
+[terminal]
+vt = 2
 
-# Servicio dedicado en TTY3 para volver al Modo Juego 100% nativo sin reiniciar el PC
-cat << UNIT_EOF > /etc/systemd/system/kineticos-gamescope-vt3.service
+[default_session]
+command = "/usr/bin/kinetic-we"
+user = "${DECK_USER}"
+GREETD_EOF
+fi
+EOF
+    chmod 755 /usr/libexec/kineticos-set-session
+
+    # Servicio oneshot llamado por Polkit para volver al Modo Juego cerrando KineticWE limpiamente antes de abrir Gamescope
+    cat << 'EOF' > /etc/systemd/system/kineticos-enter-gamemode.service
 [Unit]
-Description=Steam Gaming Mode Nativo en TTY3
-After=systemd-user-sessions.service
+Description=Cambiar a Steam Gaming Mode (sesión única en greetd)
 
 [Service]
-Type=simple
-User=${DECK_USER}
-PAMName=login
-TTYPath=/dev/tty3
-TTYReset=yes
-TTYVHangup=yes
-StandardInput=tty
-StandardOutput=journal
-StandardError=journal
-Environment=XDG_RUNTIME_DIR=/run/user/${DECK_UID}
-Environment=XDG_SESSION_TYPE=wayland
-Environment=XDG_CURRENT_DESKTOP=gamescope
-Environment=DESKTOP_SESSION=${DESKTOP_SESSION_NAME}
-ExecStartPre=+/usr/bin/chvt 3
-ExecStart=/usr/bin/systemd-inhibit --what=idle:sleep --who="Steam Gaming Mode" --why="Jugando en Gamescope VT3" /bin/sh -c 'systemctl --user stop gamescope-session-plus@steam.service gamescope-session-plus@ogui-steam.service 2>/dev/null || true; systemctl --user reset-failed gamescope-session-plus@steam.service gamescope-session-plus@ogui-steam.service 2>/dev/null || true; systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY; exec /usr/bin/gamescope-session-plus ${SESSION_ARG}'
-ExecStopPost=+/bin/sh -c '/usr/bin/chvt 2; sleep 1; systemctl --user -M ${DECK_USER}@ restart kineticwe-shell.service || true'
-
-[Install]
-WantedBy=multi-user.target
-UNIT_EOF
-
-systemctl daemon-reload
+Type=oneshot
+ExecStart=/usr/libexec/kineticos-set-session gamemode
+ExecStart=/usr/bin/systemctl restart greetd.service
 EOF
-    chmod 755 /usr/libexec/kineticos-deck-autologin
 
     cat << 'EOF' > /etc/systemd/system/kineticos-deck-autologin.service
 [Unit]
@@ -568,18 +579,18 @@ RemainAfterExit=yes
 WantedBy=multi-user.target
 EOF
 
-    # Helper ejecutable sin argumentos para el lanzador .desktop
+    # Helper ejecutable sin argumentos para el lanzador .desktop ("Volver al Modo Juego")
     cat << 'EOF' > /usr/libexec/ir-a-gamemode
 #!/usr/bin/env bash
-exec /usr/bin/systemctl start --no-block kineticos-gamescope-vt3.service
+exec /usr/bin/systemctl start --no-block kineticos-enter-gamemode.service
 EOF
     chmod 755 /usr/libexec/ir-a-gamemode
 
-    # Regla Polkit para permitir lanzar kineticos-gamescope-vt3.service sin contraseña
+    # Regla Polkit para permitir lanzar kineticos-enter-gamemode.service sin contraseña
     cat << 'EOF' > /etc/polkit-1/rules.d/50-kineticos-gamemode.rules
 polkit.addRule(function(action, subject) {
     if (action.id == "org.freedesktop.systemd1.manage-units" &&
-        action.lookup("unit") == "kineticos-gamescope-vt3.service" &&
+        action.lookup("unit") == "kineticos-enter-gamemode.service" &&
         subject.isInGroup("wheel") &&
         subject.local &&
         subject.active) {
