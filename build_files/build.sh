@@ -523,7 +523,48 @@ if ! semanage fcontext -a -t xdm_var_lib_t '/var/lib/noctalia-greeter(/.*)?'; th
 fi
 
 if [ "$IS_DECK" = true ]; then
-    # Script que detecta el usuario real creado en Anaconda y prepara greetd en VT2 (sesión única sin doble compositor)
+    # Permitir a los usuarios del grupo wheel abrir sesión en greetd sin contraseña (necesario para autologin IPC)
+    if [ -f /usr/lib/pam.d/greetd ]; then
+        cp /usr/lib/pam.d/greetd /etc/pam.d/greetd
+    fi
+    if [ -f /etc/pam.d/greetd ]; then
+        sed -i '1i auth       sufficient   pam_succeed_if.so user ingroup wheel' /etc/pam.d/greetd
+    fi
+
+    # Greeter automático silencioso: abre sesión PAM gráfica completa vía IPC de greetd sin mostrar UI ni pedir clave
+    cat << 'EOF' > /usr/libexec/kineticos-autologin-greeter
+#!/usr/bin/env python3
+import json
+import os
+import socket
+import struct
+
+DECK_USER = "veronica"
+if os.path.exists("/etc/kineticos/deck-session.env"):
+    with open("/etc/kineticos/deck-session.env", "r") as f:
+        for line in f:
+            if line.startswith("DECK_USER="):
+                DECK_USER = line.split("=", 1)[1].strip().strip('"')
+
+def send(sock, msg):
+    payload = json.dumps(msg).encode("utf-8")
+    sock.sendall(struct.pack("=I", len(payload)) + payload)
+    raw_len = sock.recv(4)
+    if not raw_len:
+        return {}
+    length = struct.unpack("=I", raw_len)[0]
+    return json.loads(sock.recv(length).decode("utf-8"))
+
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.connect(os.environ["GREETD_SOCK"])
+res = send(s, {"type": "create_session", "username": DECK_USER})
+while res.get("type") == "auth_message":
+    res = send(s, {"type": "post_auth_message_response"})
+send(s, {"type": "start_session", "cmd": ["/usr/libexec/kineticos-session-launcher"], "env": []})
+EOF
+    chmod 755 /usr/libexec/kineticos-autologin-greeter
+
+    # Script que detecta el usuario real creado en Anaconda y configura greetd en VT2
     cat << 'EOF' > /usr/libexec/kineticos-deck-autologin
 #!/usr/bin/env bash
 set -euo pipefail
@@ -547,17 +588,13 @@ DECK_USER="${DECK_USER}"
 SESSION_ARG="${SESSION_ARG}"
 STATE_EOF
 
-# Configurar greetd para arrancar el lanzador automático de sesión en VT2 sin contraseña
+# Configurar greetd con nuestro greeter IPC silencioso en VT2
 cat << GREETD_EOF > /etc/greetd/config.toml
 [terminal]
 vt = 2
 
-[initial_session]
-command = "/usr/libexec/kineticos-session-launcher"
-user = "${DECK_USER}"
-
 [default_session]
-command = "/usr/bin/noctalia-greeter-session -- --session KineticWE"
+command = "/usr/libexec/kineticos-autologin-greeter"
 user = "greetd"
 GREETD_EOF
 EOF
@@ -594,7 +631,6 @@ Description=Cambiar a Steam Gaming Mode (sesión única en greetd)
 Type=oneshot
 ExecStart=/usr/bin/systemctl stop greetd.service
 ExecStart=/bin/sleep 2
-ExecStart=/usr/libexec/kineticos-deck-autologin
 ExecStart=/usr/bin/systemctl start greetd.service
 EOF
 
@@ -620,14 +656,13 @@ exec /usr/bin/systemctl start --no-block kineticos-enter-gamemode.service
 EOF
     chmod 755 /usr/libexec/ir-a-gamemode
 
-    # Regla Polkit para permitir lanzar kineticos-enter-gamemode.service sin contraseña
+    # Regla Polkit sin subject.active para que funcione desde la sesión Wayland de greetd sin pedir clave
     cat << 'EOF' > /etc/polkit-1/rules.d/50-kineticos-gamemode.rules
 polkit.addRule(function(action, subject) {
     if (action.id == "org.freedesktop.systemd1.manage-units" &&
         action.lookup("unit") == "kineticos-enter-gamemode.service" &&
         subject.isInGroup("wheel") &&
-        subject.local &&
-        subject.active) {
+        subject.local) {
         return polkit.Result.YES;
     }
 });
