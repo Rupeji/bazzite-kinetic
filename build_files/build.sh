@@ -611,13 +611,19 @@ if [ -f /etc/kineticos/deck-session.env ]; then
     source /etc/kineticos/deck-session.env
 fi
 
-# 1. Arranca Steam Gaming Mode; al darle a "Salir al escritorio" este comando termina limpiamente
+# 1. Limpiar restos y variables de sesión gráfica anterior antes de arrancar Gamescope
+systemctl --user stop gamescope-session-plus@steam.service gamescope-session-plus@ogui-steam.service 2>/dev/null || true
+systemctl --user reset-failed gamescope-session-plus@steam.service gamescope-session-plus@ogui-steam.service 2>/dev/null || true
+systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY 2>/dev/null || true
+
+# 2. Arranca Steam Gaming Mode; al darle a "Salir al escritorio" este comando termina limpiamente
 /usr/bin/gamescope-session-plus "${SESSION_ARG}" || true
 
-# 2. Pausa breve para asegurar que /dev/dri/card1 queda libre antes de abrir KineticWE
+# 3. Limpiar variables antes de abrir KineticWE y esperar a que /dev/dri/card1 quede libre
+systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY 2>/dev/null || true
 sleep 2
 
-# 3. Entra directo al escritorio KineticWE sin pasar por login ni greeter
+# 4. Entra directo al escritorio KineticWE sin pasar por login ni greeter
 exec /usr/bin/start-kineticwe
 EOF
     chmod 755 /usr/libexec/kineticos-session-launcher
