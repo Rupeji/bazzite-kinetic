@@ -525,10 +525,8 @@ fi
 if [ "$IS_DECK" = true ]; then
     # Permitir a los usuarios del grupo wheel abrir sesión en greetd sin contraseña (necesario para autologin IPC)
     if [ -f /usr/lib/pam.d/greetd ]; then
+        sed -i '1i auth       sufficient   pam_succeed_if.so user ingroup wheel' /usr/lib/pam.d/greetd
         cp /usr/lib/pam.d/greetd /etc/pam.d/greetd
-    fi
-    if [ -f /etc/pam.d/greetd ]; then
-        sed -i '1i auth       sufficient   pam_succeed_if.so user ingroup wheel' /etc/pam.d/greetd
     fi
 
     # Greeter automático silencioso: abre sesión PAM gráfica completa vía IPC de greetd sin mostrar UI ni pedir clave
