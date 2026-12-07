@@ -577,7 +577,7 @@ fi
 /usr/bin/gamescope-session-plus "${SESSION_ARG}" || true
 
 # 2. Pausa breve para asegurar que /dev/dri/card1 queda libre antes de abrir KineticWE
-sleep 1
+sleep 2
 
 # 3. Entra directo al escritorio KineticWE sin pasar por login ni greeter
 exec /usr/bin/start-kineticwe
@@ -592,7 +592,8 @@ Description=Cambiar a Steam Gaming Mode (sesión única en greetd)
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/systemctl stop greetd.service
-ExecStart=/bin/sleep 1
+ExecStart=/bin/sleep 2
+ExecStart=/usr/libexec/kineticos-deck-autologin
 ExecStart=/usr/bin/systemctl start greetd.service
 EOF
 
