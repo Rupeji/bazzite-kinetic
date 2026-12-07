@@ -612,8 +612,8 @@ if [ -f /etc/kineticos/deck-session.env ]; then
 fi
 
 # 1. Limpiar restos y variables de sesión gráfica anterior antes de arrancar Gamescope
-systemctl --user stop gamescope-session-plus@steam.service gamescope-session-plus@ogui-steam.service 2>/dev/null || true
-systemctl --user reset-failed gamescope-session-plus@steam.service gamescope-session-plus@ogui-steam.service 2>/dev/null || true
+systemctl --user stop xdg-desktop-portal-kwe.service kineticwe-shell.service gamescope-session-plus@steam.service gamescope-session-plus@ogui-steam.service 2>/dev/null || true
+systemctl --user reset-failed xdg-desktop-portal-kwe.service kineticwe-shell.service gamescope-session-plus@steam.service gamescope-session-plus@ogui-steam.service 2>/dev/null || true
 systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY 2>/dev/null || true
 
 # 2. Arranca Steam Gaming Mode; al darle a "Salir al escritorio" este comando termina limpiamente
