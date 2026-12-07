@@ -525,63 +525,61 @@ if [ -f /usr/share/wayland-sessions/gamescope-session-ogui-steam.desktop ]; then
     SESSION_ARG="ogui-steam"
 fi
 
-# Guardar variables para el helper de cambio rápido entre Modo Juego y Escritorio
+# Guardar variables para el lanzador automático de sesión
 mkdir -p /etc/kineticos
 cat << STATE_EOF > /etc/kineticos/deck-session.env
 DECK_USER="${DECK_USER}"
 SESSION_ARG="${SESSION_ARG}"
 STATE_EOF
 
-# Configurar greetd para arrancar en Modo Juego (initial_session) y caer a KineticWE al salir al escritorio (default_session)
-/usr/libexec/kineticos-set-session gamemode
-EOF
-    chmod 755 /usr/libexec/kineticos-deck-autologin
-
-   # Helper privilegiado que reescribe /etc/greetd/config.toml según el modo deseado (gamemode o desktop)
-    cat << 'EOF' > /usr/libexec/kineticos-set-session
-#!/usr/bin/env bash
-set -euo pipefail
-
-MODE="${1:-gamemode}"
-[ -f /etc/kineticos/deck-session.env ] || exit 0
-# shellcheck source=/dev/null
-source /etc/kineticos/deck-session.env
-
-if [ "$MODE" = "gamemode" ]; then
-    cat << GREETD_EOF > /etc/greetd/config.toml
+# Configurar greetd para arrancar el lanzador automático de sesión en VT2 sin contraseña
+cat << GREETD_EOF > /etc/greetd/config.toml
 [terminal]
 vt = 2
 
 [initial_session]
-command = "/usr/bin/gamescope-session-plus ${SESSION_ARG}"
+command = "/usr/libexec/kineticos-session-launcher"
 user = "${DECK_USER}"
 
 [default_session]
 command = "/usr/bin/noctalia-greeter-session -- --session KineticWE"
 user = "greetd"
 GREETD_EOF
-else
-    cat << GREETD_EOF > /etc/greetd/config.toml
-[terminal]
-vt = 2
-
-[default_session]
-command = "/usr/bin/noctalia-greeter-session -- --session KineticWE"
-user = "greetd"
-GREETD_EOF
-fi
 EOF
-    chmod 755 /usr/libexec/kineticos-set-session
+    chmod 755 /usr/libexec/kineticos-deck-autologin
 
-    # Servicio oneshot llamado por Polkit para volver al Modo Juego cerrando KineticWE limpiamente antes de abrir Gamescope
+    # Lanzador automático: entra en Modo Juego y, al salir de Steam, pasa directo a KineticWE sin contraseña
+    cat << 'EOF' > /usr/libexec/kineticos-session-launcher
+#!/usr/bin/env bash
+set -euo pipefail
+
+SESSION_ARG="steam"
+if [ -f /etc/kineticos/deck-session.env ]; then
+    # shellcheck source=/dev/null
+    source /etc/kineticos/deck-session.env
+fi
+
+# 1. Arranca Steam Gaming Mode; al darle a "Salir al escritorio" este comando termina limpiamente
+/usr/bin/gamescope-session-plus "${SESSION_ARG}" || true
+
+# 2. Pausa breve para asegurar que /dev/dri/card1 queda libre antes de abrir KineticWE
+sleep 1
+
+# 3. Entra directo al escritorio KineticWE sin pasar por login ni greeter
+exec /usr/bin/start-kineticwe
+EOF
+    chmod 755 /usr/libexec/kineticos-session-launcher
+
+    # Servicio oneshot llamado por Polkit para volver al Modo Juego cerrando KineticWE y relanzando greetd
     cat << 'EOF' > /etc/systemd/system/kineticos-enter-gamemode.service
 [Unit]
 Description=Cambiar a Steam Gaming Mode (sesión única en greetd)
 
 [Service]
 Type=oneshot
-ExecStart=/usr/libexec/kineticos-set-session gamemode
-ExecStart=/usr/bin/systemctl restart greetd.service
+ExecStart=/usr/bin/systemctl stop greetd.service
+ExecStart=/bin/sleep 1
+ExecStart=/usr/bin/systemctl start greetd.service
 EOF
 
     cat << 'EOF' > /etc/systemd/system/kineticos-deck-autologin.service
