@@ -370,6 +370,16 @@ systemctl disable iscsi-onboot.service iscsi-starter.service 2>/dev/null || true
 systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
 systemctl disable ublue-update.timer ublue-update.service rpm-ostreed-automatic.timer 2>/dev/null || true
 systemctl mask bazzite-hardware-setup.service 2>/dev/null || true
+# Hacer que el actualizador integrado de Steam/Bazzite actualice nuestra imagen bootc en lugar de hacer rebase
+for updater in /usr/bin/ublue-update /usr/libexec/bazzite-update; do
+    if [ -f "$updater" ]; then
+        cat << 'EOF' > "$updater"
+#!/usr/bin/env bash
+exec /usr/bin/bootc upgrade
+EOF
+        chmod 755 "$updater"
+    fi
+done
 # =====================================================================
 # Adaptar rutas de dotfiles (/home/inhumano -> $HOME real) por usuario
 # =====================================================================
