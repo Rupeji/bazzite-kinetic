@@ -619,9 +619,12 @@ systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY 2>/dev/null || true
 # 2. Arranca Steam Gaming Mode; al darle a "Salir al escritorio" este comando termina limpiamente
 /usr/bin/gamescope-session-plus "${SESSION_ARG}" || true
 
-# 3. Limpiar variables antes de abrir KineticWE y esperar a que /dev/dri/card1 quede libre
+# 3. Limpiar variables antes de abrir KineticWE y esperar solo lo justo a que gamescope cierre
 systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY 2>/dev/null || true
-sleep 2
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    pgrep -x gamescope >/dev/null || break
+    sleep 0.1
+done
 
 # 4. Entra directo al escritorio KineticWE sin pasar por login ni greeter
 exec /usr/bin/start-kineticwe
@@ -636,7 +639,7 @@ Description=Cambiar a Steam Gaming Mode (sesión única en greetd)
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/systemctl stop greetd.service
-ExecStart=/bin/sleep 2
+ExecStart=/bin/sleep 0.5
 ExecStart=/usr/bin/systemctl start greetd.service
 EOF
 
