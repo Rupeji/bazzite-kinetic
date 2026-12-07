@@ -368,8 +368,9 @@ EOF
 # Deshabilitar servicios innecesarios (avahi se mantiene activo para Bambu Studio en LAN)
 systemctl disable iscsi-onboot.service iscsi-starter.service 2>/dev/null || true
 systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
-systemctl disable ublue-update.timer ublue-update.service rpm-ostreed-automatic.timer 2>/dev/null || true
+systemctl disable uupd.timer uupd.service ublue-update.timer ublue-update.service rpm-ostreed-automatic.timer 2>/dev/null || true
 systemctl mask bazzite-hardware-setup.service 2>/dev/null || true
+
 # Hacer que el actualizador integrado de Steam/Bazzite actualice nuestra imagen bootc en lugar de hacer rebase
 for updater in /usr/bin/ublue-update /usr/libexec/bazzite-update; do
     if [ -f "$updater" ]; then
@@ -380,6 +381,7 @@ EOF
         chmod 755 "$updater"
     fi
 done
+
 cat << 'EOF' > /etc/polkit-1/rules.d/50-kineticos-bootc-upgrade.rules
 polkit.addRule(function(action, subject) {
     if (action.id == "org.projectatomic.rpmostree1.upgrade" &&
@@ -388,6 +390,18 @@ polkit.addRule(function(action, subject) {
     }
 });
 EOF
+
+# Redirigir 'ujust update' para que nunca haga rebase a Bazzite oficial
+if [ -d /usr/share/ublue-os/just ]; then
+    sed -i 's|^update:|_disabled_bazzite_update:|g' /usr/share/ublue-os/just/*.just 2>/dev/null || true
+    cat << 'EOF' >> /usr/share/ublue-os/just/60-custom.just
+
+# Receta segura de Bazzite KineticWE
+update:
+    sudo bootc upgrade
+    flatpak update -y
+EOF
+fi
 # =====================================================================
 # Adaptar rutas de dotfiles (/home/inhumano -> $HOME real) por usuario
 # =====================================================================
