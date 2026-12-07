@@ -659,11 +659,18 @@ EOF
     # Helper ejecutable sin argumentos para el lanzador .desktop ("Volver al Modo Juego")
     cat << 'EOF' > /usr/libexec/ir-a-gamemode
 #!/usr/bin/env bash
-exec /usr/bin/systemctl start --no-block kineticos-enter-gamemode.service
+exec /usr/bin/sudo -n /usr/bin/systemctl start --no-block kineticos-enter-gamemode.service
 EOF
     chmod 755 /usr/libexec/ir-a-gamemode
 
-    # Regla Polkit sin subject.active para que funcione desde la sesión Wayland de greetd sin pedir clave
+    # Permitir al grupo wheel lanzar kineticos-enter-gamemode.service sin depender del agente Polkit de Wayland
+    mkdir -p /etc/sudoers.d
+    cat << 'EOF' > /etc/sudoers.d/kineticos-gamemode
+%wheel ALL=(root) NOPASSWD: /usr/bin/systemctl start --no-block kineticos-enter-gamemode.service
+EOF
+    chmod 440 /etc/sudoers.d/kineticos-gamemode
+
+    # Regla Polkit de respaldo para permitir lanzar kineticos-enter-gamemode.service sin contraseña
     cat << 'EOF' > /etc/polkit-1/rules.d/50-kineticos-gamemode.rules
 polkit.addRule(function(action, subject) {
     if (action.id == "org.freedesktop.systemd1.manage-units" &&
