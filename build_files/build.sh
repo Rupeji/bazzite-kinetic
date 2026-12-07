@@ -537,7 +537,7 @@ STATE_EOF
 EOF
     chmod 755 /usr/libexec/kineticos-deck-autologin
 
-    # Helper privilegiado que reescribe /etc/greetd/config.toml según el modo deseado (gamemode o desktop)
+   # Helper privilegiado que reescribe /etc/greetd/config.toml según el modo deseado (gamemode o desktop)
     cat << 'EOF' > /usr/libexec/kineticos-set-session
 #!/usr/bin/env bash
 set -euo pipefail
@@ -557,8 +557,8 @@ command = "/usr/bin/gamescope-session-plus ${SESSION_ARG}"
 user = "${DECK_USER}"
 
 [default_session]
-command = "/usr/bin/kinetic-we"
-user = "${DECK_USER}"
+command = "/usr/bin/noctalia-greeter-session -- --session KineticWE"
+user = "greetd"
 GREETD_EOF
 else
     cat << GREETD_EOF > /etc/greetd/config.toml
@@ -566,8 +566,8 @@ else
 vt = 2
 
 [default_session]
-command = "/usr/bin/kinetic-we"
-user = "${DECK_USER}"
+command = "/usr/bin/noctalia-greeter-session -- --session KineticWE"
+user = "greetd"
 GREETD_EOF
 fi
 EOF
