@@ -368,7 +368,8 @@ EOF
 # Deshabilitar servicios innecesarios (avahi se mantiene activo para Bambu Studio en LAN)
 systemctl disable iscsi-onboot.service iscsi-starter.service 2>/dev/null || true
 systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
-systemctl disable uupd.timer uupd.service ublue-update.timer ublue-update.service rpm-ostreed-automatic.timer 2>/dev/null || true
+systemctl disable ublue-update.timer ublue-update.service rpm-ostreed-automatic.timer 2>/dev/null || true
+systemctl enable uupd.timer 2>/dev/null || true
 systemctl mask bazzite-hardware-setup.service 2>/dev/null || true
 
 # Hacer que el actualizador integrado de Steam/Bazzite actualice nuestra imagen bootc en lugar de hacer rebase
