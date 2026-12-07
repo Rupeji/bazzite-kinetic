@@ -380,6 +380,14 @@ EOF
         chmod 755 "$updater"
     fi
 done
+cat << 'EOF' > /etc/polkit-1/rules.d/50-kineticos-bootc-upgrade.rules
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.projectatomic.rpmostree1.upgrade" &&
+        subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
+});
+EOF
 # =====================================================================
 # Adaptar rutas de dotfiles (/home/inhumano -> $HOME real) por usuario
 # =====================================================================
