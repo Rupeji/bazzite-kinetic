@@ -10,7 +10,10 @@ on:
         type: choice
         options:
           - bazzite-kinetic
+          - bazzite-kinetic-nvidia
+          - bazzite-kinetic-nvidia-open
           - bazzite-kinetic-deck
+          - bazzite-kinetic-deck-nvidia
 
 jobs:
   build-iso:
