@@ -1,0 +1,250 @@
+#!/usr/bin/env bash
+set -exo pipefail
+
+IMAGE_URI="${1:?Falta IMAGE_URI}"
+EDITION="${2:-bazzite-kinetic}"
+INSTALL_MODE="${3:-online}"
+
+source /etc/os-release
+
+# Limpiar versionlock para poder instalar herramientas del LiveCD/Instalador
+dnf -qy versionlock clear || true
+
+# Paquetes necesarios para LiveCD (dracut-live + livesys), instalador Anaconda y arranque UEFI/BIOS
+dnf install -qy --allowerasing \
+    dracut-live \
+    livesys-scripts \
+    anaconda-live \
+    libblockdev-btrfs \
+    libblockdev-lvm \
+    libblockdev-dm \
+    gparted \
+    shim-x64 \
+    grub2-efi-x64 \
+    grub2-efi-x64-cdboot \
+    grub2-pc-modules \
+    xorriso \
+    isomd5sum
+
+# Intentar instalar anaconda-webui si está disponible en los repos de la base
+dnf install -qy anaconda-webui || true
+
+# Regenerar initramfs con dmsquash-live para que rd.live.image monte /LiveOS/squashfs.img
+vmlinuz_path=$(find /usr/lib/modules -maxdepth 2 -name vmlinuz | head -n 1)
+test -n "$vmlinuz_path"
+kernel=$(basename "$(dirname "$vmlinuz_path")")
+
+DRACUT_NO_XATTR=1 dracut -v --force --zstd --reproducible --no-hostonly \
+    --add "dmsquash-live dmsquash-live-autooverlay" \
+    "/usr/lib/modules/${kernel}/initramfs.img" "${kernel}"
+
+# Habilitar servicios live y desactivar autologin de Gaming Mode en ediciones Deck
+systemctl enable livesys.service livesys-late.service
+systemctl disable kineticos-deck-autologin.service bazzite-autologin.service 2>/dev/null || true
+systemctl mask kineticos-deck-autologin.service 2>/dev/null || true
+rm -vf /etc/skel/.config/autostart/steam*.desktop
+
+# Asegurar estructura UEFI completa (/EFI/BOOT/BOOTX64.EFI + /EFI/fedora/)
+# y reemplazar fbx64.efi por grubx64.efi para evitar bucle "Boot Option Restoration" en USB
+mkdir -p /boot/efi/EFI/BOOT /boot/efi/EFI/fedora
+cp -av /usr/lib/efi/*/*/EFI/* /boot/efi/EFI/
+cp -fv /boot/efi/EFI/fedora/grubx64.efi /boot/efi/EFI/BOOT/grubx64.efi
+cp -fv /boot/efi/EFI/fedora/grubx64.efi /boot/efi/EFI/BOOT/fbx64.efi
+cp -fv /boot/efi/EFI/fedora/mmx64.efi /boot/efi/EFI/BOOT/mmx64.efi 2>/dev/null || true
+rm -f /boot/efi/EFI/BOOT/fbia32.efi /boot/efi/EFI/fedora/BOOTX64.CSV /boot/efi/EFI/fedora/BOOTIA32.CSV
+
+# Ampliar /var/tmp en vivo para que ostree/anaconda no se quede sin espacio en /run
+rm -rf /var/tmp
+mkdir -p /var/tmp
+cat << 'MOUNTEOF' > /etc/systemd/system/var-tmp.mount
+[Unit]
+Description=Larger tmpfs for /var/tmp on live system
+
+[Mount]
+What=tmpfs
+Where=/var/tmp
+Type=tmpfs
+Options=size=50%,nr_inodes=1m,x-systemd.graceful-option=usrquota
+
+[Install]
+WantedBy=local-fs.target
+MOUNTEOF
+systemctl enable var-tmp.mount
+
+# FIX Bugzilla 2590518 (Error 73 en systemd-tmpfiles):
+# Convierte /mnt de symlink (-> var/mnt) a directorio real montado con --bind en la sesión Live
+if [ -L /mnt ]; then
+    rm -f /mnt
+fi
+mkdir -p /mnt /var/mnt
+cat << 'MNTEOF' > /etc/systemd/system/mnt.mount
+[Unit]
+Description=Bind mount /var/mnt to /mnt for Anaconda compatibility
+Before=local-fs.target
+
+[Mount]
+What=/var/mnt
+Where=/mnt
+Type=none
+Options=bind
+
+[Install]
+WantedBy=local-fs.target
+MNTEOF
+systemctl enable mnt.mount
+
+# Permitir a liveuser ejecutar instalador/pkexec sin diálogo de contraseña en el LiveCD
+mkdir -p /etc/polkit-1/rules.d
+cat << 'POLKITEOF' > /etc/polkit-1/rules.d/49-liveuser-nopasswd.rules
+polkit.addRule(function(action, subject) {
+    if (subject.user === "liveuser" && subject.local) {
+        return polkit.Result.YES;
+    }
+});
+POLKITEOF
+
+# Hacer visible el acceso directo de Anaconda (liveinst.desktop) en menú y anclarlo al dock de Noctalia
+if [ -f /usr/share/applications/liveinst.desktop ]; then
+    sed -i 's/^NoDisplay=true/NoDisplay=false/' /usr/share/applications/liveinst.desktop
+    sed -i 's/^Name=.*/Name=Instalar Bazzite KineticWE/' /usr/share/applications/liveinst.desktop
+    mkdir -p /etc/xdg/autostart
+    cp -f /usr/share/applications/liveinst.desktop /etc/xdg/autostart/liveinst.desktop
+fi
+
+CFG_NOCTALIA="/etc/skel/.config/noctalia-kwe/noctalia-config.toml"
+if [ -f "$CFG_NOCTALIA" ] && grep -q '"dev.noctalia.luciole"' "$CFG_NOCTALIA"; then
+    if ! grep -q '"liveinst"' "$CFG_NOCTALIA"; then
+        sed -i 's/"dev.noctalia.luciole"/"liveinst",\n    "dev.noctalia.luciole"/' "$CFG_NOCTALIA"
+        python3 -c "import tomllib; tomllib.load(open('$CFG_NOCTALIA', 'rb'))"
+    fi
+fi
+
+# Autologin de liveuser directo a KineticWE (sin pasar por Gaming Mode ni pedir clave)
+SESSION_CMD="start-kineticwe"
+if [ -f /usr/share/wayland-sessions/KineticWE.desktop ]; then
+    EXEC_LINE=$(grep -m1 '^Exec=' /usr/share/wayland-sessions/KineticWE.desktop | cut -d= -f2-)
+    [ -n "$EXEC_LINE" ] && SESSION_CMD="$EXEC_LINE"
+fi
+
+cat << GREETEOF > /etc/greetd/config.toml
+[terminal]
+vt = 2
+
+[initial_session]
+command = "${SESSION_CMD}"
+user = "liveuser"
+
+[default_session]
+command = "/usr/bin/noctalia-greeter-session -- --session KineticWE"
+user = "greetd"
+GREETEOF
+systemctl enable --force greetd.service
+
+# Lanzar liveinst automáticamente al abrir la sesión gráfica (compatible con KineticWE)
+cat << 'AUTOEOF' > /usr/libexec/kineticos-live-autostart
+#!/usr/bin/env bash
+set -u
+
+[ "$(id -un)" = "liveuser" ] || exit 0
+[ -f /tmp/.kineticos-liveinst-launched ] && exit 0
+
+for _ in $(seq 1 40); do
+    sock=$(find "${XDG_RUNTIME_DIR:-/run/user/1000}" -maxdepth 1 -name 'wayland-*' ! -name '*.lock' 2>/dev/null | head -n 1)
+    if [ -n "$sock" ] || [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${DISPLAY:-}" ]; then
+        [ -z "${WAYLAND_DISPLAY:-}" ] && [ -n "$sock" ] && export WAYLAND_DISPLAY="$(basename "$sock")"
+        break
+    fi
+    sleep 0.5
+done
+
+sleep 2
+pgrep -f '/usr/bin/liveinst|anaconda' >/dev/null && exit 0
+touch /tmp/.kineticos-liveinst-launched
+exec /usr/bin/liveinst
+AUTOEOF
+chmod 755 /usr/libexec/kineticos-live-autostart
+
+mkdir -p /usr/lib/systemd/user /etc/systemd/user/default.target.wants
+cat << 'SVCEOF' > /usr/lib/systemd/user/kineticos-live-autostart.service
+[Unit]
+Description=Lanzar instalador Anaconda en sesion Live de Bazzite KineticWE
+ConditionUser=liveuser
+After=graphical-session-pre.target
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/kineticos-live-autostart
+
+[Install]
+WantedBy=default.target
+SVCEOF
+ln -sf /usr/lib/systemd/user/kineticos-live-autostart.service \
+       /etc/systemd/user/default.target.wants/kineticos-live-autostart.service
+
+# Perfil de Anaconda para Bazzite/KineticWE
+mkdir -p /etc/anaconda/profile.d /var/lib/rpm-state /usr/share/anaconda/post-scripts
+cat << PROFEOF > /etc/anaconda/profile.d/bazzite.conf
+[Profile]
+profile_id = bazzite
+
+[Profile Detection]
+os_id = ${ID:-bazzite}
+
+[Network]
+default_on_boot = FIRST_WIRED_WITH_LINK
+
+[Bootloader]
+efi_dir = fedora
+menu_auto_hide = True
+
+[Storage]
+default_scheme = BTRFS
+btrfs_compression = zstd:1
+
+[Localization]
+use_geolocation = False
+PROFEOF
+
+echo "Bazzite KineticWE release ${VERSION_ID:-43} (${VERSION_CODENAME:-})" > /etc/system-release
+
+# Configuración de Titanoboa (Contrato Container-native ISO v0.1.0)
+mkdir -p /usr/lib/bootc-image-builder
+cat << ISOEOF > /usr/lib/bootc-image-builder/iso.yaml
+label: ${EDITION}-ISO
+grub2:
+  default: 0
+  timeout: 10
+  entries:
+    - name: "Instalar ${EDITION}"
+      linux: "/images/pxeboot/vmlinuz quiet rhgb root=live:CDLABEL=${EDITION}-ISO enforcing=0 rd.live.image"
+      initrd: "/images/pxeboot/initrd.img"
+    - name: "Instalar ${EDITION} (Modo grafico basico)"
+      linux: "/images/pxeboot/vmlinuz quiet rhgb root=live:CDLABEL=${EDITION}-ISO enforcing=0 rd.live.image nomodeset"
+      initrd: "/images/pxeboot/initrd.img"
+ISOEOF
+
+# Selección de origen según modo (offline = OCI local incrustado, online = descarga desde GHCR)
+if [ "${INSTALL_MODE}" = "offline" ]; then
+    SOURCE_LINE="ostreecontainer --url=/var/lib/bazzite-oci --transport=oci --no-signature-verification"
+else
+    SOURCE_LINE="ostreecontainer --url=${IMAGE_URI} --transport=registry --no-signature-verification"
+fi
+
+touch /usr/share/anaconda/interactive-defaults.ks
+sed -i '/^ostreecontainer /d;/^liveimg /d' /usr/share/anaconda/interactive-defaults.ks
+
+cat << KSEOF >> /usr/share/anaconda/interactive-defaults.ks
+%pre-install --erroronfail
+rm -rf /mnt/sysroot/boot/efi/EFI/fedora
+%end
+${SOURCE_LINE}
+%post --nochroot --erroronfail
+for origin_file in /mnt/sysimage/ostree/deploy/*/deploy/*.origin; do
+    if [ -f "\$origin_file" ]; then
+        sed -i 's|^container-image-reference=.*|container-image-reference=ostree-unverified-image:docker://${IMAGE_URI}|' "\$origin_file"
+    fi
+done
+%end
+KSEOF
+
+dnf clean all
