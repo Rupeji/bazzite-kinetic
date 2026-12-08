@@ -1,0 +1,12 @@
+ARG IMAGE_URI=ghcr.io/rupeji/bazzite-kinetic:latest
+ARG EDITION=bazzite-kinetic
+ARG INSTALL_MODE=online
+
+FROM ${IMAGE_URI}
+ARG IMAGE_URI
+ARG EDITION
+ARG INSTALL_MODE
+
+COPY prep_live.sh /tmp/prep_live.sh
+RUN /tmp/prep_live.sh "${IMAGE_URI}" "${EDITION}" "${INSTALL_MODE}" && rm -f /tmp/prep_live.sh
+COPY oci_payload/ /var/lib/bazzite-oci/
