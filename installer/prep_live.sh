@@ -216,7 +216,7 @@ btrfs_compression = zstd:1
 use_geolocation = False
 PROFEOF
 
-echo "Bazzite KineticWE release ${VERSION_ID:-43} (${VERSION_CODENAME:-})" > /etc/system-release
+echo "KineticOS release ${VERSION_ID:-45} (${VERSION_CODENAME:-})" > /etc/system-release
 
 # Configuración de Titanoboa (Contrato Container-native ISO v0.1.0)
 mkdir -p /usr/lib/bootc-image-builder
