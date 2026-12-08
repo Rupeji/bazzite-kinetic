@@ -35,6 +35,7 @@ jobs:
           sudo rm -rf /var/lib/containers /var/tmp
           sudo mkdir -p /var/lib/containers /var/tmp
           sudo mount --bind /mnt/containers /var/lib/containers
+          sudo mount --make-rshared /var/lib/containers
           sudo mount --bind /mnt/var-tmp /var/tmp
 
           df -h / /mnt
