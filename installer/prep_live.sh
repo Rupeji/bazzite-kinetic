@@ -140,6 +140,12 @@ user = "greetd"
 GREETEOF
 systemctl enable --force greetd.service
 
+mkdir -p /etc/systemd/system/greetd.service.d
+cat << 'EOF' > /etc/systemd/system/greetd.service.d/after-livesys.conf
+[Unit]
+After=livesys.service
+EOF
+
 # Lanzar liveinst automáticamente al abrir la sesión gráfica (compatible con KineticWE)
 cat << 'AUTOEOF' > /usr/libexec/kineticos-live-autostart
 #!/usr/bin/env bash
