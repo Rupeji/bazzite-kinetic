@@ -53,7 +53,12 @@ cp -fv /boot/efi/EFI/fedora/grubx64.efi /boot/efi/EFI/BOOT/fbx64.efi
 cp -fv /boot/efi/EFI/fedora/mmx64.efi /boot/efi/EFI/BOOT/mmx64.efi 2>/dev/null || true
 rm -f /boot/efi/EFI/BOOT/fbia32.efi /boot/efi/EFI/fedora/BOOTX64.CSV /boot/efi/EFI/fedora/BOOTIA32.CSV
 
-# Ampliar /var/tmp en vivo para que ostree/anaconda no se quede sin espacio en /run
+# Verificar que los binarios EFI obligatorios para Titanoboa existen
+test -f /boot/efi/EFI/fedora/shimx64.efi
+test -f /boot/efi/EFI/fedora/grubx64.efi
+test -f /boot/efi/EFI/fedora/gcdx64.efi
+
+# Ampliar /var/tmp en vivo para que ostree/anaconda no se quede sin espacio (clave en ISO offline)
 rm -rf /var/tmp
 mkdir -p /var/tmp
 cat << 'MOUNTEOF' > /etc/systemd/system/var-tmp.mount
@@ -64,7 +69,7 @@ Description=Larger tmpfs for /var/tmp on live system
 What=tmpfs
 Where=/var/tmp
 Type=tmpfs
-Options=size=50%,nr_inodes=1m,x-systemd.graceful-option=usrquota
+Options=size=80%,nr_inodes=1m,x-systemd.graceful-option=usrquota
 
 [Install]
 WantedBy=local-fs.target
@@ -104,12 +109,12 @@ polkit.addRule(function(action, subject) {
 POLKITEOF
 
 # Hacer visible el acceso directo de Anaconda (liveinst.desktop) en menú y anclarlo al dock de Noctalia
+# (Sin copiarlo a /etc/xdg/autostart para evitar doble lanzamiento junto a kineticos-live-autostart.service)
 if [ -f /usr/share/applications/liveinst.desktop ]; then
     sed -i 's/^NoDisplay=true/NoDisplay=false/' /usr/share/applications/liveinst.desktop
     sed -i 's/^Name=.*/Name=Instalar Bazzite KineticWE/' /usr/share/applications/liveinst.desktop
-    mkdir -p /etc/xdg/autostart
-    cp -f /usr/share/applications/liveinst.desktop /etc/xdg/autostart/liveinst.desktop
 fi
+rm -f /etc/xdg/autostart/liveinst.desktop
 
 CFG_NOCTALIA="/etc/skel/.config/noctalia-kwe/noctalia-config.toml"
 if [ -f "$CFG_NOCTALIA" ] && grep -q '"dev.noctalia.luciole"' "$CFG_NOCTALIA"; then
