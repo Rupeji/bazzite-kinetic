@@ -1,0 +1,43 @@
+name: Generar ISO (Titanoboa)
+
+on:
+  workflow_dispatch:
+    inputs:
+      edition:
+        description: "Edición de Bazzite KineticWE"
+        required: true
+        default: "bazzite-kinetic-deck"
+        type: choice
+        options:
+          - bazzite-kinetic
+          - bazzite-kinetic-deck
+
+jobs:
+  build-iso:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - name: Liberar espacio en el runner
+        uses: ublue-os/remove-unwanted-software@v9
+
+      - name: Clonar Titanoboa (herramienta oficial de Universal Blue)
+        run: |
+          git clone --depth 1 https://github.com /tmp/titanoboa
+
+      - name: Generar ISO desde ghcr.io/rupeji/${{ inputs.edition }}:latest
+        working-directory: /tmp/titanoboa
+        run: |
+          sudo just build "ghcr.io/rupeji/${{ inputs.edition }}:latest" "1" "ghcr.io/ublue-os/kinoite-main:latest"
+          mkdir -p /tmp/iso-out
+          sudo mv output.iso "/tmp/iso-out/${{ inputs.edition }}.iso"
+          sudo chown -R $USER:$USER /tmp/iso-out
+
+      - name: Subir ISO como Artifact descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.edition }}-iso
+          path: /tmp/iso-out/${{ inputs.edition }}.iso
+          retention-days: 14
