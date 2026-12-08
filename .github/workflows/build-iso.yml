@@ -59,6 +59,8 @@ jobs:
 
       - name: Generar ISO con Titanoboa
         run: |
+          sudo mkdir -p /mnt/titanoboa
+          sudo chown "$USER:$USER" /mnt/titanoboa
           git clone --depth 1 https://github.com/ublue-os/titanoboa.git /mnt/titanoboa
           cd /mnt/titanoboa
           sudo TITANOBOA_CTR_IMAGE="localhost/${{ inputs.edition }}-iso-prep:latest" \
