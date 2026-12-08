@@ -59,7 +59,7 @@ test -f /boot/efi/EFI/fedora/grubx64.efi
 test -f /boot/efi/EFI/fedora/gcdx64.efi
 
 # Ampliar /var/tmp en vivo para que ostree/anaconda no se quede sin espacio (clave en ISO offline)
-rm -rf /var/tmp
+rm -rf /var/tmp/* 2>/dev/null || true
 mkdir -p /var/tmp
 cat << 'MOUNTEOF' > /etc/systemd/system/var-tmp.mount
 [Unit]
