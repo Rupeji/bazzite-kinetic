@@ -139,13 +139,46 @@ Section "InputClass"
 EndSection
 EOF
 
-echo 'bazzite' > /etc/hostname
+# Detectar si es NVIDIA Open vs Legacy
+IS_NVIDIA_OPEN=false
+if [ "$IS_NVIDIA" = true ]; then
+    if modinfo -F license nvidia 2>/dev/null | grep -qiE 'MIT|GPL' || grep -qi 'nvidia-open' /usr/share/ublue-os/image-info.json 2>/dev/null; then
+        IS_NVIDIA_OPEN=true
+    fi
+fi
+
+if [ "$IS_DECK" = true ] && [ "$IS_NVIDIA" = true ]; then
+    SYS_HOSTNAME="kineticos-deck-nv"
+    PRETTY_NAME_STR="KineticOS Deck NVIDIA"
+elif [ "$IS_DECK" = true ]; then
+    SYS_HOSTNAME="kineticos-deck"
+    PRETTY_NAME_STR="KineticOS Deck"
+elif [ "$IS_NVIDIA_OPEN" = true ]; then
+    SYS_HOSTNAME="kineticos-nv-op"
+    PRETTY_NAME_STR="KineticOS NVIDIA Open"
+elif [ "$IS_NVIDIA" = true ]; then
+    SYS_HOSTNAME="kineticos-nv-le"
+    PRETTY_NAME_STR="KineticOS NVIDIA Legacy"
+else
+    SYS_HOSTNAME="kineticos"
+    PRETTY_NAME_STR="KineticOS Desktop"
+fi
+
+echo "${SYS_HOSTNAME}" > /etc/hostname
 chmod 644 /etc/hostname
-cat << 'EOF' > /etc/machine-info
-PRETTY_HOSTNAME="Bazzite"
+
+cat << EOF > /etc/machine-info
+PRETTY_HOSTNAME="${PRETTY_NAME_STR}"
 DEPLOYMENT="production"
 EOF
 chmod 644 /etc/machine-info
+
+# Actualizar PRETTY_NAME y DEFAULT_HOSTNAME en /usr/lib/os-release (para Fastfetch y Ajustes)
+if [ -f /usr/lib/os-release ]; then
+    sed -i "s|^PRETTY_NAME=.*|PRETTY_NAME=\"${PRETTY_NAME_STR}\"|" /usr/lib/os-release
+    sed -i "s|^DEFAULT_HOSTNAME=.*|DEFAULT_HOSTNAME=${SYS_HOSTNAME}|" /usr/lib/os-release
+fi
+
 
 # =====================================================================
 # 6.1 Optimizaciones Gaming Universales (AMD / NVIDIA / Cualquier RAM)
