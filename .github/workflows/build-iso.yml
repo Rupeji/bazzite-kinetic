@@ -26,6 +26,19 @@ jobs:
       - name: Liberar espacio en el runner
         uses: ublue-os/remove-unwanted-software@v9
 
+      - name: Mover almacenamiento de Podman y temporales a /mnt (~75 GB libres)
+        run: |
+          sudo mkdir -p /mnt/containers /mnt/var-tmp /mnt/output
+          sudo chmod 1777 /mnt/var-tmp
+
+          sudo systemctl stop podman.socket podman.service || true
+          sudo rm -rf /var/lib/containers /var/tmp
+          sudo mkdir -p /var/lib/containers /var/tmp
+          sudo mount --bind /mnt/containers /var/lib/containers
+          sudo mount --bind /mnt/var-tmp /var/tmp
+
+          df -h / /mnt
+
       - name: Clonar repositorio
         uses: actions/checkout@v4
 
@@ -40,16 +53,29 @@ jobs:
             -f installer/Containerfile \
             installer
 
+          # Liberar la imagen base original tras construir la capa Live
+          sudo podman rmi "ghcr.io/rupeji/${{ inputs.edition }}:latest" || true
+
       - name: Generar ISO con Titanoboa
-        id: titanoboa
-        uses: ublue-os/titanoboa@main
-        with:
-          image-ref: localhost/${{ inputs.edition }}-iso-prep:latest
-          iso-dest: /tmp/${{ inputs.edition }}.iso
+        run: |
+          git clone --depth 1 https://github.com/ublue-os/titanoboa.git /mnt/titanoboa
+          cd /mnt/titanoboa
+          sudo TITANOBOA_CTR_IMAGE="localhost/${{ inputs.edition }}-iso-prep:latest" \
+               TITANOBOA_OUTPUT_DIR="/mnt/output" \
+               ./main.sh
+
+          GENERATED_ISO=$(find /mnt/output -maxdepth 2 -name "*.iso" | head -n 1)
+          test -n "$GENERATED_ISO"
+          sudo mv -f "$GENERATED_ISO" "/mnt/output/${{ inputs.edition }}.iso"
+          sudo chown "$USER:$USER" "/mnt/output/${{ inputs.edition }}.iso"
+          (cd /mnt/output && sha256sum "${{ inputs.edition }}.iso" | tee "${{ inputs.edition }}.iso-CHECKSUM")
 
       - name: Subir ISO como Artifact descargable
         uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.edition }}-iso
-          path: ${{ steps.titanoboa.outputs.iso-dest }}
+          path: |
+            /mnt/output/${{ inputs.edition }}.iso
+            /mnt/output/${{ inputs.edition }}.iso-CHECKSUM
+          compression-level: 0
           retention-days: 14
