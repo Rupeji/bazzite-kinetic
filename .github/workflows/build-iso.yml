@@ -25,7 +25,7 @@ jobs:
 
       - name: Clonar Titanoboa (herramienta oficial de Universal Blue)
         run: |
-          git clone --depth 1 https://github.com /tmp/titanoboa
+          git clone --depth 1 https://github.comublue-os/titanoboa.git /tmp/titanoboa
 
       - name: Generar ISO desde ghcr.io/rupeji/${{ inputs.edition }}:latest
         working-directory: /tmp/titanoboa
