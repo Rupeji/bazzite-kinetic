@@ -1,6 +1,5 @@
 # 🎮 Bazzite + KineticWE 
 
----
 
 ## 📦 Variantes disponibles
 
