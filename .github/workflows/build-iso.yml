@@ -70,7 +70,7 @@ jobs:
           GENERATED_ISO=$(find /mnt/output -maxdepth 2 -name "*.iso" | head -n 1)
           test -n "$GENERATED_ISO"
           sudo mv -f "$GENERATED_ISO" "/mnt/output/${{ inputs.edition }}.iso"
-          sudo chown "$USER:$USER" "/mnt/output/${{ inputs.edition }}.iso"
+          sudo chown -R "$USER:$USER" /mnt/output
           (cd /mnt/output && sha256sum "${{ inputs.edition }}.iso" | tee "${{ inputs.edition }}.iso-CHECKSUM")
 
       - name: Subir ISO como Artifact descargable
