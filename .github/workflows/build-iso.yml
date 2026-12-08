@@ -26,6 +26,10 @@ jobs:
       - name: Liberar espacio en el runner
         uses: ublue-os/remove-unwanted-software@v9
 
+      - name: Descargar imagen desde GHCR
+        run: |
+          sudo podman pull "ghcr.io/rupeji/${{ inputs.edition }}:latest"
+
       - name: Generar ISO desde ghcr.io/rupeji/${{ inputs.edition }}:latest
         id: build
         uses: ublue-os/titanoboa@main
