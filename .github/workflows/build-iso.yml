@@ -48,9 +48,7 @@ jobs:
           rm -rf installer/oci_payload
           mkdir -p installer/oci_payload
           sudo podman pull "ghcr.io/rupeji/${{ inputs.edition }}:latest"
-          sudo apt-get update && sudo apt-get install -y skopeo
           sudo skopeo copy \
-            --dest-decompress \
             --dest-oci-accept-uncompressed-layers \
             "containers-storage:ghcr.io/rupeji/${{ inputs.edition }}:latest" \
             "oci:installer/oci_payload:latest"
@@ -64,7 +62,7 @@ jobs:
             installer
 
           # Liberar la imagen base original y el payload temporal
-          rm -rf installer/oci_payload
+          sudo rm -rf installer/oci_payload
           sudo podman rmi "ghcr.io/rupeji/${{ inputs.edition }}:latest" || true
 
           # Liberar la imagen base original tras construir la capa Live
