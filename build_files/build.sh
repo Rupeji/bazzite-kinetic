@@ -562,20 +562,33 @@ if [ "$IS_DECK" = true ]; then
         cp /usr/lib/pam.d/greetd /etc/pam.d/greetd
     fi
 
-    # Greeter automático silencioso: abre sesión PAM gráfica completa vía IPC de greetd sin mostrar UI ni pedir clave
+# Greeter automático silencioso: abre sesión PAM gráfica completa vía IPC de greetd sin mostrar UI ni pedir clave
     cat << 'EOF' > /usr/libexec/kineticos-autologin-greeter
 #!/usr/bin/env python3
 import json
 import os
+import pwd
 import socket
 import struct
+import sys
 
-DECK_USER = "veronica"
+DECK_USER = ""
 if os.path.exists("/etc/kineticos/deck-session.env"):
     with open("/etc/kineticos/deck-session.env", "r") as f:
         for line in f:
             if line.startswith("DECK_USER="):
-                DECK_USER = line.split("=", 1)[1].strip().strip('"')
+                DECK_USER = line.split("=", 1)[1].strip().strip('"').strip("'")
+                break
+
+if not DECK_USER:
+    for entry in sorted(pwd.getpwall(), key=lambda u: u.pw_uid):
+        if 1000 <= entry.pw_uid < 60000 and not entry.pw_shell.endswith(("nologin", "false")):
+            DECK_USER = entry.pw_name
+            break
+
+if not DECK_USER:
+    sys.stderr.write("kineticos-autologin-greeter: no se encontró ningún usuario humano (UID 1000-59999).\n")
+    sys.exit(1)
 
 def send(sock, msg):
     payload = json.dumps(msg).encode("utf-8")
@@ -595,13 +608,13 @@ send(s, {"type": "start_session", "cmd": ["/usr/libexec/kineticos-session-launch
 EOF
     chmod 755 /usr/libexec/kineticos-autologin-greeter
 
-    # Script que detecta el usuario real creado en Anaconda y configura greetd en VT2
+# Script que detecta el usuario real creado en Anaconda y configura greetd en VT2
     cat << 'EOF' > /usr/libexec/kineticos-deck-autologin
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Buscar el primer usuario humano (UID >= 1000 y < 60000)
-DECK_USER=$(awk -F: '$3 >= 1000 && $3 < 60000 {print $1; exit}' /etc/passwd)
+# Buscar el primer usuario humano (UID >= 1000 y < 60000) con shell interactiva
+DECK_USER=$(awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|false)$/ {print $1; exit}' /etc/passwd)
 if [ -z "$DECK_USER" ]; then
     exit 0
 fi
