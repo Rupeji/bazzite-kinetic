@@ -389,7 +389,6 @@ EOF
 systemctl disable iscsi-onboot.service iscsi-starter.service 2>/dev/null || true
 systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
 systemctl disable ublue-update.timer ublue-update.service 2>/dev/null || true
-systemctl mask bazzite-hardware-setup.service 2>/dev/null || true
 
 # Hacer que el actualizador integrado de Steam/Bazzite actualice nuestra imagen bootc en lugar de hacer rebase
 for updater in /usr/bin/ublue-update /usr/libexec/bazzite-update; do
@@ -761,5 +760,12 @@ systemctl set-default graphical.target
 
 # 8. Limpieza final para bootc
 dnf5 clean all
+for file in rpmdb.sqlite rpmdb.sqlite-shm rpmdb.sqlite-wal; do
+    target="/usr/share/rpm/${file}"
+    link_path="/usr/lib/sysimage/rpm-ostree-base-db/${file}"
+    if [[ -f "${target}" && -f "${link_path}" ]]; then
+        ln -f "${target}" "${link_path}"
+    fi
+done
 rm -rf /var/cache/dnf /var/cache/yum /run/dnf /run/selinux-policy /var/tmp/* /var/lib/dnf/repos
 rm -f /var/lib/authselect/checksum
