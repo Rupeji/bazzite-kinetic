@@ -260,6 +260,16 @@ KSEOF
 
 # Adelgazar el entorno Live (el sistema instalado sale intacto del payload)
 dnf remove -qy steam gamescope* mangohud lutris waydroid* || true
+
+case "${EDITION}" in
+    *nvidia*)
+        dnf remove -qy amd-gpu-firmware intel-gpu-firmware || true
+        ;;
+    *)
+        dnf remove -qy nvidia-gpu-firmware || true
+        ;;
+esac
+
 rm -rf /usr/share/doc/* /usr/share/man/* /usr/share/info/*
 
 dnf clean all
