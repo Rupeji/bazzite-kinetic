@@ -41,7 +41,7 @@ jobs:
           df -h / /mnt
 
       - name: Clonar repositorio
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Construir imagen Live de instalador
         run: |
