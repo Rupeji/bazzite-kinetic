@@ -45,13 +45,12 @@ jobs:
 
       - name: Construir imagen Live de instalador
         run: |
-          rm -rf installer/oci_payload
+          sudo rm -rf installer/oci_payload
           mkdir -p installer/oci_payload
           sudo podman pull "ghcr.io/rupeji/${{ inputs.edition }}:latest"
           sudo skopeo copy \
-            --dest-oci-accept-uncompressed-layers \
             "containers-storage:ghcr.io/rupeji/${{ inputs.edition }}:latest" \
-            "oci:installer/oci_payload:latest"
+            "containers-storage:[vfs@${{ github.workspace }}/installer/oci_payload]ghcr.io/rupeji/${{ inputs.edition }}:latest"
 
           sudo podman build \
             --build-arg IMAGE_URI="ghcr.io/rupeji/${{ inputs.edition }}:latest" \
@@ -63,9 +62,6 @@ jobs:
 
           # Liberar la imagen base original y el payload temporal
           sudo rm -rf installer/oci_payload
-          sudo podman rmi "ghcr.io/rupeji/${{ inputs.edition }}:latest" || true
-
-          # Liberar la imagen base original tras construir la capa Live
           sudo podman rmi "ghcr.io/rupeji/${{ inputs.edition }}:latest" || true
 
       - name: Generar ISO con Titanoboa
