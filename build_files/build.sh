@@ -190,18 +190,10 @@ mkdir -p /etc/sysctl.d
 cat << 'EOF' > /etc/sysctl.d/99-gaming-kinetic.conf
 kernel.nmi_watchdog = 0
 net.core.default_qdisc = fq
-net.ipv4.tcp_congestion_control = bbr
 net.core.netdev_max_backlog = 16384
 net.ipv4.tcp_fastopen = 3
 EOF
 
-# Planificadores de E/S óptimos por tipo de disco (NVMe=none, SSD=mq-deadline, HDD=bfq)
-mkdir -p /etc/udev/rules.d
-cat << 'EOF' > /etc/udev/rules.d/60-ioschedulers.rules
-ACTION=="add|change", ENV{DEVTYPE}=="disk", KERNEL=="nvme[0-9]*n[0-9]*", ATTR{queue/scheduler}="none"
-ACTION=="add|change", ENV{DEVTYPE}=="disk", KERNEL=="sd[a-z]|mmcblk[0-9]*", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="mq-deadline"
-ACTION=="add|change", ENV{DEVTYPE}=="disk", KERNEL=="sd[a-z]", ATTR{queue/rotational}=="1", ATTR{queue/scheduler}="bfq"
-EOF
 
 # Caché de shaders ampliada según GPU (AMD/Intel vs NVIDIA)
 mkdir -p /etc/environment.d
@@ -245,17 +237,12 @@ WantedBy=multi-user.target
 EOF
 systemctl enable thp-tweaks.service
 
-# Scheduler sched_ext (scx_lavd en modo Gaming: funciona en AMD e Intel)
+# Scheduler sched_ext preparado (desactivado por defecto como en Bazzite)
 mkdir -p /etc/scx_loader
 cat << 'EOF' > /etc/scx_loader/config.toml
 default_sched = "scx_lavd"
 default_mode = "Gaming"
 EOF
-if [ -f /usr/lib/systemd/system/scx_loader.service ]; then
-    systemctl enable scx_loader.service
-else
-    echo "AVISO: scx_loader.service no existe en la imagen base; se omite." >&2
-fi
 
 # Audio sin chasquidos (desactivar powersave HDA) y prioridad en tiempo real (estilo CachyOS)
 mkdir -p /etc/modprobe.d /etc/security/limits.d
@@ -401,8 +388,7 @@ EOF
 # Deshabilitar servicios innecesarios (avahi se mantiene activo para Bambu Studio en LAN)
 systemctl disable iscsi-onboot.service iscsi-starter.service 2>/dev/null || true
 systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
-systemctl disable ublue-update.timer ublue-update.service rpm-ostreed-automatic.timer 2>/dev/null || true
-systemctl enable uupd.timer 2>/dev/null || true
+systemctl disable ublue-update.timer ublue-update.service 2>/dev/null || true
 systemctl mask bazzite-hardware-setup.service 2>/dev/null || true
 
 # Hacer que el actualizador integrado de Steam/Bazzite actualice nuestra imagen bootc en lugar de hacer rebase
@@ -484,8 +470,7 @@ ln -sf /usr/lib/systemd/user/bazzite-kinetic-user-init.service \
 mkdir -p /usr/lib/bootc/kargs.d
 cat << 'EOF' > /usr/lib/bootc/kargs.d/00-kinetic.toml
 kargs = [
-  "plymouth.enable=0",
-  "split_lock_detect=off"
+  "plymouth.enable=0"
 ]
 EOF
 
