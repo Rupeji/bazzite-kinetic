@@ -65,6 +65,7 @@ jobs:
           cd /mnt/titanoboa
           sudo TITANOBOA_CTR_IMAGE="localhost/${{ inputs.edition }}-iso-prep:latest" \
                TITANOBOA_OUTPUT_DIR="/mnt/output" \
+               TITANOBOA_SQUASHFS_ARGS="-comp zstd -Xcompression-level 19 -b 1M" \
                ./main.sh
 
           GENERATED_ISO=$(find /mnt/output -maxdepth 2 -name "*.iso" | head -n 1)
