@@ -260,10 +260,13 @@ KSEOF
 
 # Adelgazar el entorno Live (el sistema instalado sale intacto del payload)
 dnf remove -qy steam gamescope* mangohud lutris waydroid* || true
-
 case "${EDITION}" in
     *nvidia*)
         dnf remove -qy amd-gpu-firmware intel-gpu-firmware || true
+        dnf install -qy --allowerasing nvidia-gpu-firmware mesa-vulkan-drivers || true
+        mkdir -p /etc/environment.d /etc/skel/.config/environment.d
+        echo "GSK_RENDERER=gl" >> /etc/environment.d/99-nvidia-fix.conf
+        echo "GSK_RENDERER=gl" >> /etc/skel/.config/environment.d/99-nvidia-fix.conf
         ;;
     *)
         dnf remove -qy nvidia-gpu-firmware || true
