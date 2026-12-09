@@ -236,9 +236,21 @@ ISOEOF
 
 # Selección de origen según modo (offline = OCI local incrustado, online = descarga desde GHCR)
 if [ "${INSTALL_MODE}" = "offline" ]; then
-    SOURCE_LINE="ostreecontainer --url=/var/lib/bazzite-oci --transport=oci --no-signature-verification"
+    mkdir -p /etc/containers
+    cat << 'STOREOF' > /etc/containers/storage.conf
+[storage]
+driver = "overlay"
+runroot = "/run/containers/storage"
+graphroot = "/var/lib/containers/storage"
+
+[storage.options]
+additionalimagestores = [
+  "/var/lib/bazzite-oci",
+]
+STOREOF
+    echo "ostreecontainer --url=containers-storage:${IMAGE_URI} --no-signature-verification" >> /usr/share/anaconda/interactive-defaults.ks
 else
-    SOURCE_LINE="ostreecontainer --url=${IMAGE_URI} --transport=registry --no-signature-verification"
+    echo "ostreecontainer --url=${IMAGE_URI} --transport=registry --no-signature-verification" >> /usr/share/anaconda/interactive-defaults.ks
 fi
 
 touch /usr/share/anaconda/interactive-defaults.ks
