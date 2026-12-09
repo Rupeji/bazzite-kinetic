@@ -45,14 +45,27 @@ jobs:
 
       - name: Construir imagen Live de instalador
         run: |
+          rm -rf installer/oci_payload
           mkdir -p installer/oci_payload
+          sudo podman pull "ghcr.io/rupeji/${{ inputs.edition }}:latest"
+          sudo apt-get update && sudo apt-get install -y skopeo
+          sudo skopeo copy \
+            --dest-decompress \
+            --dest-oci-accept-uncompressed-layers \
+            "containers-storage:ghcr.io/rupeji/${{ inputs.edition }}:latest" \
+            "oci:installer/oci_payload:latest"
+
           sudo podman build \
             --build-arg IMAGE_URI="ghcr.io/rupeji/${{ inputs.edition }}:latest" \
             --build-arg EDITION="${{ inputs.edition }}" \
-            --build-arg INSTALL_MODE="online" \
+            --build-arg INSTALL_MODE="offline" \
             -t "localhost/${{ inputs.edition }}-iso-prep:latest" \
             -f installer/Containerfile \
             installer
+
+          # Liberar la imagen base original y el payload temporal
+          rm -rf installer/oci_payload
+          sudo podman rmi "ghcr.io/rupeji/${{ inputs.edition }}:latest" || true
 
           # Liberar la imagen base original tras construir la capa Live
           sudo podman rmi "ghcr.io/rupeji/${{ inputs.edition }}:latest" || true
