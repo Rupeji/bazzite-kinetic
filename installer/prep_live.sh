@@ -258,9 +258,8 @@ done
 %end
 KSEOF
 
-# Adelgazar el entorno Live (el usuario recibirá todo intacto desde oci_payload)
-dnf remove -qy steam gamescope* mangohud lutris waydroid* \
-    intel-gpu-firmware amd-gpu-firmware nvidia-gpu-firmware || true
+# Adelgazar el entorno Live (el sistema instalado sale intacto del payload)
+dnf remove -qy steam gamescope* mangohud lutris waydroid* || true
 rm -rf /usr/share/doc/* /usr/share/man/* /usr/share/info/*
 
 dnf clean all
