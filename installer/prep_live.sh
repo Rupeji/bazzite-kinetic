@@ -234,19 +234,8 @@ grub2:
       initrd: "/images/pxeboot/initrd.img"
 ISOEOF
 
-# Selección de origen según modo (offline = OCI local incrustado, online = descarga desde GHCR)
+# Selección de origen según modo (offline = OCI cargado en /var/lib/containers/storage, online = GHCR)
 if [ "${INSTALL_MODE}" = "offline" ]; then
-    mkdir -p /etc/containers
-    cat << 'STOREOF' > /etc/containers/storage.conf
-[storage]
-driver = "overlay"
-runroot = "/run/containers/storage"
-graphroot = "/var/lib/containers/storage"
-[storage.options]
-additionalimagestores = [
-  "/var/lib/bazzite-oci",
-]
-STOREOF
     SOURCE_LINE="bootc --source-imgref=containers-storage:${IMAGE_URI} --target-imgref=${IMAGE_URI}"
 else
     SOURCE_LINE="bootc --source-imgref=docker://${IMAGE_URI} --target-imgref=${IMAGE_URI}"
@@ -264,8 +253,11 @@ fi
 %end
 ${SOURCE_LINE}
 bootloader --append "rootflags=compress=zstd:1"
+%post --erroronfail
+# Asegurar que el sistema instalado apunte al registro GHCR para futuras actualizaciones con 'bootc upgrade'
+sed -i "s|containers-storage:${IMAGE_URI}|docker://${IMAGE_URI}|g" /ostree/deploy/*/deploy/*.origin 2>/dev/null || true
+%end
 KSEOF
-
 # Adelgazar el entorno Live (el sistema instalado sale intacto del payload)
 dnf remove -qy steam gamescope* mangohud lutris waydroid* || true
 case "${EDITION}" in
@@ -284,3 +276,6 @@ esac
 rm -rf /usr/share/doc/* /usr/share/man/* /usr/share/info/*
 
 dnf clean all
+if [ -d /usr/lib/bootc/install ]; then
+    sed -i 's/enforce-container-sigpolicy = true/enforce-container-sigpolicy = false/g' /usr/lib/bootc/install/*.toml 2>/dev/null || true
+fi
