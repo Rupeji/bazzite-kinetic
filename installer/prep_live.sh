@@ -247,25 +247,23 @@ additionalimagestores = [
   "/var/lib/bazzite-oci",
 ]
 STOREOF
-    SOURCE_LINE="ostreecontainer --url=containers-storage:${IMAGE_URI} --no-signature-verification"
+    SOURCE_LINE="bootc --source-imgref=containers-storage:${IMAGE_URI} --target-imgref=${IMAGE_URI}"
 else
-    SOURCE_LINE="ostreecontainer --url=${IMAGE_URI} --transport=registry --no-signature-verification"
+    SOURCE_LINE="bootc --source-imgref=docker://${IMAGE_URI} --target-imgref=${IMAGE_URI}"
 fi
 
 touch /usr/share/anaconda/interactive-defaults.ks
-sed -i '/^ostreecontainer /d;/^liveimg /d' /usr/share/anaconda/interactive-defaults.ks
+sed -i '/^ostreecontainer /d;/^liveimg /d;/^bootc /d' /usr/share/anaconda/interactive-defaults.ks
 cat << KSEOF >> /usr/share/anaconda/interactive-defaults.ks
 %pre-install --erroronfail
 rm -rf /mnt/sysroot/boot/efi/EFI/fedora
+xboot_dev=\$(findmnt -o SOURCE --nofsroot --noheadings -f --target /mnt/sysroot/boot)
+if [ -n "\$xboot_dev" ]; then
+    e2label "\$xboot_dev" "bazzite_xboot"
+fi
 %end
 ${SOURCE_LINE}
-%post --nochroot --erroronfail
-for origin_file in /mnt/sysimage/ostree/deploy/*/deploy/*.origin; do
-    if [ -f "\$origin_file" ]; then
-        sed -i 's|^container-image-reference=.*|container-image-reference=ostree-unverified-image:docker://${IMAGE_URI}|' "\$origin_file"
-    fi
-done
-%end
+bootloader --append "rootflags=compress=zstd:1"
 KSEOF
 
 # Adelgazar el entorno Live (el sistema instalado sale intacto del payload)
