@@ -48,10 +48,9 @@ jobs:
           sudo rm -rf installer/oci_payload
           mkdir -p installer/oci_payload
           sudo podman pull "ghcr.io/rupeji/${{ inputs.edition }}:latest"
-          sudo skopeo copy \
-            "containers-storage:ghcr.io/rupeji/${{ inputs.edition }}:latest" \
-            "containers-storage:[vfs@${{ github.workspace }}/installer/oci_payload]ghcr.io/rupeji/${{ inputs.edition }}:latest"
-
+          sudo podman save --format oci-archive \
+            -o installer/oci_payload/image.tar \
+            "ghcr.io/rupeji/${{ inputs.edition }}:latest"
           sudo podman build \
             --build-arg IMAGE_URI="ghcr.io/rupeji/${{ inputs.edition }}:latest" \
             --build-arg EDITION="${{ inputs.edition }}" \
@@ -59,7 +58,6 @@ jobs:
             -t "localhost/${{ inputs.edition }}-iso-prep:latest" \
             -f installer/Containerfile \
             installer
-
           # Liberar la imagen base original y el payload temporal
           sudo rm -rf installer/oci_payload
           sudo podman rmi "ghcr.io/rupeji/${{ inputs.edition }}:latest" || true
