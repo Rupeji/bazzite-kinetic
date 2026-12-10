@@ -242,20 +242,18 @@ if [ "${INSTALL_MODE}" = "offline" ]; then
 driver = "overlay"
 runroot = "/run/containers/storage"
 graphroot = "/var/lib/containers/storage"
-
 [storage.options]
 additionalimagestores = [
   "/var/lib/bazzite-oci",
 ]
 STOREOF
-    echo "ostreecontainer --url=containers-storage:${IMAGE_URI} --no-signature-verification" >> /usr/share/anaconda/interactive-defaults.ks
+    SOURCE_LINE="ostreecontainer --url=containers-storage:${IMAGE_URI} --no-signature-verification"
 else
-    echo "ostreecontainer --url=${IMAGE_URI} --transport=registry --no-signature-verification" >> /usr/share/anaconda/interactive-defaults.ks
+    SOURCE_LINE="ostreecontainer --url=${IMAGE_URI} --transport=registry --no-signature-verification"
 fi
 
 touch /usr/share/anaconda/interactive-defaults.ks
 sed -i '/^ostreecontainer /d;/^liveimg /d' /usr/share/anaconda/interactive-defaults.ks
-
 cat << KSEOF >> /usr/share/anaconda/interactive-defaults.ks
 %pre-install --erroronfail
 rm -rf /mnt/sysroot/boot/efi/EFI/fedora
