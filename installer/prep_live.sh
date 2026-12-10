@@ -230,10 +230,10 @@ grub2:
   timeout: 10
   entries:
     - name: "Instalar ${EDITION}"
-      linux: "/images/pxeboot/vmlinuz quiet rhgb root=live:CDLABEL=${EDITION}-ISO enforcing=0 rd.live.image"
+      linux: "/images/pxeboot/vmlinuz quiet root=live:CDLABEL=${EDITION}-ISO enforcing=0 rd.live.image"
       initrd: "/images/pxeboot/initrd.img"
     - name: "Instalar ${EDITION} (Modo grafico basico)"
-      linux: "/images/pxeboot/vmlinuz quiet rhgb root=live:CDLABEL=${EDITION}-ISO enforcing=0 rd.live.image nomodeset"
+      linux: "/images/pxeboot/vmlinuz quiet root=live:CDLABEL=${EDITION}-ISO enforcing=0 rd.live.image nomodeset"
       initrd: "/images/pxeboot/initrd.img"
 ISOEOF
 
