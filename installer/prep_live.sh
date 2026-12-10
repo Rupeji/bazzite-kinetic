@@ -43,6 +43,9 @@ systemctl enable livesys.service livesys-late.service
 systemctl disable kineticos-deck-autologin.service bazzite-autologin.service 2>/dev/null || true
 systemctl mask kineticos-deck-autologin.service 2>/dev/null || true
 rm -vf /etc/skel/.config/autostart/steam*.desktop
+# En el entorno LiveCD no debe aplicarse el bloqueo de Plymouth ni servicios firstboot de sistema instalado
+rm -f /etc/systemd/system/greetd.service.d/plymouth.conf
+systemctl disable bazzite-hardware-setup.service bazzite-firstboot.service 2>/dev/null || true
 
 # Asegurar estructura UEFI completa (/EFI/BOOT/BOOTX64.EFI + /EFI/fedora/)
 # y reemplazar fbx64.efi por grubx64.efi para evitar bucle "Boot Option Restoration" en USB
