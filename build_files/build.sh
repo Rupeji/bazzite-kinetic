@@ -588,7 +588,7 @@ s.connect(os.environ["GREETD_SOCK"])
 res = send(s, {"type": "create_session", "username": DECK_USER})
 while res.get("type") == "auth_message":
     res = send(s, {"type": "post_auth_message_response"})
-send(s, {"type": "start_session", "cmd": ["/usr/libexec/kineticos-session-launcher"], "env": []})
+send(s, {"type": "start_session", "cmd": ["/usr/libexec/kineticos-session-launcher"], "env": ["XDG_SESSION_CLASS=user", "XDG_SESSION_TYPE=wayland"]})
 EOF
     chmod 755 /usr/libexec/kineticos-autologin-greeter
 
@@ -638,12 +638,6 @@ if [ -f /etc/kineticos/deck-session.env ]; then
     # shellcheck source=/dev/null
     source /etc/kineticos/deck-session.env
 fi
-
-# Esperar a que la GPU (DRM) y la sesión de usuario estén listas (vital en el primer arranque)
-for _ in $(seq 1 50); do
-    [ -e /dev/dri/card0 ] || [ -e /dev/dri/card1 ] && [ -S "/run/user/$(id -u)/bus" ] && break
-    sleep 0.1
-done
 
 # Esperar a que la GPU (DRM) y la sesión de usuario estén listas (vital en el primer arranque)
 for _ in $(seq 1 50); do
@@ -770,6 +764,15 @@ else
     systemctl disable plasmalogin.service sddm.service 2>/dev/null || true
     systemctl enable --force greetd.service
 fi
+
+# Asegurar que greetd cierre Plymouth antes de iniciar la sesión gráfica (evita bloqueo en primer arranque)
+mkdir -p /etc/systemd/system/greetd.service.d
+cat << 'EOF' > /etc/systemd/system/greetd.service.d/plymouth.conf
+[Unit]
+After=plymouth-quit-wait.service
+Conflicts=plymouth-quit.service
+EOF
+
 systemctl set-default graphical.target
 
 # Desactivar verificación estricta de firma para imágenes propias sin firmar
