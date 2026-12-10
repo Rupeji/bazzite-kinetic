@@ -758,6 +758,11 @@ else
 fi
 systemctl set-default graphical.target
 
+# Desactivar verificación estricta de firma para imágenes propias sin firmar
+if [ -d /usr/lib/bootc/install ]; then
+    sed -i 's/enforce-container-sigpolicy = true/enforce-container-sigpolicy = false/g' /usr/lib/bootc/install/*.toml 2>/dev/null || true
+fi
+
 # 8. Limpieza final para bootc
 dnf5 clean all
 for file in rpmdb.sqlite rpmdb.sqlite-shm rpmdb.sqlite-wal; do
