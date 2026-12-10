@@ -639,6 +639,20 @@ if [ -f /etc/kineticos/deck-session.env ]; then
     source /etc/kineticos/deck-session.env
 fi
 
+# Esperar a que la GPU (DRM) y la sesión de usuario estén listas (vital en el primer arranque)
+for _ in $(seq 1 50); do
+    [ -e /dev/dri/card0 ] || [ -e /dev/dri/card1 ] && [ -S "/run/user/$(id -u)/bus" ] && break
+    sleep 0.1
+done
+
+# Esperar a que la GPU (DRM) y la sesión de usuario estén listas (vital en el primer arranque)
+for _ in $(seq 1 50); do
+    if { [ -e /dev/dri/card0 ] || [ -e /dev/dri/card1 ]; } && [ -S "/run/user/$(id -u)/bus" ]; then
+        break
+    fi
+    sleep 0.1
+done
+
 # 1. Limpiar restos y variables de sesión gráfica anterior antes de arrancar Gamescope
 systemctl --user stop xdg-desktop-portal-kwe.service kineticwe-shell.service gamescope-session-plus@steam.service gamescope-session-plus@ogui-steam.service 2>/dev/null || true
 systemctl --user reset-failed xdg-desktop-portal-kwe.service kineticwe-shell.service gamescope-session-plus@steam.service gamescope-session-plus@ogui-steam.service 2>/dev/null || true
@@ -675,7 +689,7 @@ EOF
 [Unit]
 Description=Configurar autologin en Steam Gaming Mode para usuario Deck
 Before=greetd.service
-After=systemd-user-sessions.service
+After=systemd-user-sessions.service plymouth-quit-wait.service
 
 [Service]
 Type=oneshot
