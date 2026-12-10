@@ -9,4 +9,9 @@ ARG INSTALL_MODE
 
 COPY --chmod=755 prep_live.sh /tmp/prep_live.sh
 RUN bash /tmp/prep_live.sh "${IMAGE_URI}" "${EDITION}" "${INSTALL_MODE}" && rm -f /tmp/prep_live.sh
-COPY oci_payload/ /var/lib/bazzite-oci/
+
+RUN --mount=type=bind,source=oci_payload,target=/tmp/oci_payload \
+    if [ "${INSTALL_MODE}" = "offline" ] && [ -f /tmp/oci_payload/image.tar ]; then \
+        podman load -i /tmp/oci_payload/image.tar && \
+        podman images; \
+    fi
