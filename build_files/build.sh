@@ -539,6 +539,40 @@ if ! semanage fcontext -a -t xdm_var_lib_t '/var/lib/noctalia-greeter(/.*)?'; th
     echo "AVISO: semanage fcontext no pudo aplicarse durante el build (normal si el runner no usa SELinux)." >&2
 fi
 
+# Exportar DISPLAY de XWayland para aplicaciones X11 (Steam, Lutris, etc.) en todas las ediciones
+mkdir -p /etc/environment.d
+cat << 'EOF' > /etc/environment.d/10-kineticos-xwayland.conf
+DISPLAY=:0
+EOF
+
+cat << 'EOF' > /usr/libexec/kineticos-export-xwayland
+#!/usr/bin/env bash
+for _ in $(seq 1 30); do
+    if [ -S /tmp/.X11-unix/X0 ]; then
+        export DISPLAY=:0
+        break
+    elif [ -S /tmp/.X11-unix/X1 ]; then
+        export DISPLAY=:1
+        break
+    fi
+    sleep 0.1
+done
+
+if [ -n "${DISPLAY:-}" ]; then
+    systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP 2>/dev/null || true
+    dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP 2>/dev/null || true
+fi
+EOF
+chmod 755 /usr/libexec/kineticos-export-xwayland
+
+cat << 'EOF' > /etc/xdg/autostart/00-kineticos-xwayland-env.desktop
+[Desktop Entry]
+Type=Application
+Name=KineticOS XWayland Environment
+Exec=/usr/libexec/kineticos-export-xwayland
+NoDisplay=true
+EOF
+
 if [ "$IS_DECK" = true ]; then
     # Permitir a los usuarios del grupo wheel abrir sesión en greetd sin contraseña (necesario para autologin IPC)
     if [ -f /usr/lib/pam.d/greetd ]; then
@@ -655,9 +689,15 @@ systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY 2>/dev/null || true
 # 2. Arranca Steam Gaming Mode; al darle a "Salir al escritorio" este comando termina limpiamente
 /usr/bin/gamescope-session-plus "${SESSION_ARG}" || true
 
-# 3. Limpiar variables antes de abrir KineticWE y esperar solo lo justo a que gamescope cierre
-systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY 2>/dev/null || true
-for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+# 3. Limpiar variables de Gamescope y preparar DISPLAY para XWayland antes de abrir KineticWE
+unset WAYLAND_DISPLAY XAUTHORITY STEAM_GAMEPADUI GAMESCOPE_WAYLAND_DISPLAY
+export DISPLAY=:0
+export XDG_CURRENT_DESKTOP=KineticWE
+export XDG_SESSION_DESKTOP=KineticWE
+systemctl --user unset-environment WAYLAND_DISPLAY XAUTHORITY STEAM_GAMEPADUI GAMESCOPE_WAYLAND_DISPLAY 2>/dev/null || true
+systemctl --user set-environment DISPLAY=:0 2>/dev/null || true
+
+for _ in $(seq 1 20); do
     pgrep -x gamescope >/dev/null || break
     sleep 0.1
 done
@@ -666,6 +706,11 @@ done
 exec /usr/bin/start-kineticwe
 EOF
     chmod 755 /usr/libexec/kineticos-session-launcher
+
+    # Dar margen a XWayland antes de que el autostart de Bazzite lance Steam en segundo plano
+    if [ -f /etc/xdg/autostart/steam.desktop ]; then
+        sed -i 's|^Exec=.*|Exec=/usr/bin/sh -c "sleep 3; exec /usr/bin/bazzite-steam -silent"|' /etc/xdg/autostart/steam.desktop
+    fi
 
     # Servicio oneshot llamado por Polkit para volver al Modo Juego cerrando KineticWE y relanzando greetd
     cat << 'EOF' > /etc/systemd/system/kineticos-enter-gamemode.service
