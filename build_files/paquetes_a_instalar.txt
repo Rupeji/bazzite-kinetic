@@ -15,5 +15,4 @@ luciole-git
 gvfs-smb
 loupe
 gnome-text-editor
-mediawriter 
-xdg-desktop-portal-gtk
+mediawriter
