@@ -16,3 +16,5 @@ gvfs-smb
 loupe
 gnome-text-editor
 mediawriter
+
+xdg-desktop-portal-gtk # Quitar si no funciona lo que me dijo
