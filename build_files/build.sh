@@ -545,13 +545,6 @@ cat << 'EOF' > /etc/environment.d/10-kineticos-xwayland.conf
 DISPLAY=:0
 EOF
 
-
-if [ -n "${DISPLAY:-}" ]; then # quitar desde aquí
-    systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP 2>/dev/null || true
-    dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP 2>/dev/null || true
-fi # quitar desde aquí
-
-
 cat << 'EOF' > /usr/libexec/kineticos-export-xwayland
 #!/usr/bin/env bash
 for _ in $(seq 1 30); do
@@ -579,23 +572,6 @@ Name=KineticOS XWayland Environment
 Exec=/usr/libexec/kineticos-export-xwayland
 NoDisplay=true
 EOF
-
-# Asegurar que Noctalia reciba DISPLAY y crear wrapper para Steam  # quitar desde aquí
-mkdir -p /usr/local/bin
-cat << 'EOF' > /usr/local/bin/steam
-#!/usr/bin/env bash
-if [ -z "${DISPLAY:-}" ]; then
-    sock=$(ls -1 /tmp/.X11-unix/X* 2>/dev/null | head -n 1 || true)
-    if [ -n "$sock" ]; then
-        export DISPLAY=":${sock##*X}"
-    else
-        export DISPLAY=:0
-    fi
-fi
-exec /usr/bin/bazzite-steam "$@"
-EOF
-chmod 755 /usr/local/bin/steam # quitar hasta aquí
-
 
 if [ "$IS_DECK" = true ]; then
     # Permitir a los usuarios del grupo wheel abrir sesión en greetd sin contraseña (necesario para autologin IPC)
