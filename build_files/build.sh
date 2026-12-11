@@ -573,6 +573,23 @@ Exec=/usr/libexec/kineticos-export-xwayland
 NoDisplay=true
 EOF
 
+# Asegurar que Noctalia reciba DISPLAY y crear wrapper para Steam  # quitar desde aquí
+mkdir -p /usr/local/bin
+cat << 'EOF' > /usr/local/bin/steam
+#!/usr/bin/env bash
+if [ -z "${DISPLAY:-}" ]; then
+    sock=$(ls -1 /tmp/.X11-unix/X* 2>/dev/null | head -n 1 || true)
+    if [ -n "$sock" ]; then
+        export DISPLAY=":${sock##*X}"
+    else
+        export DISPLAY=:0
+    fi
+fi
+exec /usr/bin/bazzite-steam "$@"
+EOF
+chmod 755 /usr/local/bin/steam # quitar hasta aquí
+
+
 if [ "$IS_DECK" = true ]; then
     # Permitir a los usuarios del grupo wheel abrir sesión en greetd sin contraseña (necesario para autologin IPC)
     if [ -f /usr/lib/pam.d/greetd ]; then
