@@ -686,15 +686,19 @@ systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY 2>/dev/null || true
 # 2. Arranca Steam Gaming Mode; al darle a "Salir al escritorio" este comando termina limpiamente
 /usr/bin/gamescope-session-plus "${SESSION_ARG}" || true
 
-# 3. Limpiar variables de Gamescope antes de abrir KineticWE
+# 3. Limpiar variables y sockets X11 huérfanos de Gamescope antes de abrir KineticWE
 unset DISPLAY WAYLAND_DISPLAY XAUTHORITY STEAM_GAMEPADUI GAMESCOPE_WAYLAND_DISPLAY
 export XDG_CURRENT_DESKTOP=KineticWE
 export XDG_SESSION_DESKTOP=KineticWE
 systemctl --user unset-environment DISPLAY WAYLAND_DISPLAY XAUTHORITY STEAM_GAMEPADUI GAMESCOPE_WAYLAND_DISPLAY 2>/dev/null || true
+
 for _ in $(seq 1 20); do
     pgrep -x gamescope >/dev/null || break
     sleep 0.1
 done
+
+# Eliminar sockets X11 muertos dejados por Gamescope para que start-kineticwe detecte el nuevo XWayland (:0)
+rm -f /tmp/.X11-unix/X* /tmp/.X*-lock 2>/dev/null || true
 
 # 4. Entra directo al escritorio KineticWE sin pasar por login ni greeter
 exec /usr/bin/start-kineticwe
