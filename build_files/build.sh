@@ -539,29 +539,26 @@ if ! semanage fcontext -a -t xdm_var_lib_t '/var/lib/noctalia-greeter(/.*)?'; th
     echo "AVISO: semanage fcontext no pudo aplicarse durante el build (normal si el runner no usa SELinux)." >&2
 fi
 
-# Exportar DISPLAY de XWayland para aplicaciones X11 (Steam, Lutris, etc.) en todas las ediciones
-mkdir -p /etc/environment.d
-cat << 'EOF' > /etc/environment.d/10-kineticos-xwayland.conf
-DISPLAY=:0
-EOF
 
 cat << 'EOF' > /usr/libexec/kineticos-export-xwayland
 #!/usr/bin/env bash
-for _ in $(seq 1 30); do
-    if [ -S /tmp/.X11-unix/X0 ]; then
-        export DISPLAY=:0
-        break
-    elif [ -S /tmp/.X11-unix/X1 ]; then
-        export DISPLAY=:1
-        break
+for _ in $(seq 1 40); do
+    # Si KineticWE ya exportó DISPLAY al entorno, propagarlo a D-Bus y systemd --user
+    if [ -n "${DISPLAY:-}" ]; then
+        systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP 2>/dev/null || true
+        dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP 2>/dev/null || true
+        exit 0
     fi
-    sleep 0.1
+    # Si no está en el entorno aún, buscar el socket X11 activo creado por XWayland
+    sock=$(ls -1t /tmp/.X11-unix/X* 2>/dev/null | head -n 1 || true)
+    if [ -n "$sock" ]; then
+        export DISPLAY=":${sock##*X}"
+        systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP 2>/dev/null || true
+        dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP 2>/dev/null || true
+        exit 0
+    fi
+    sleep 0.2
 done
-
-if [ -n "${DISPLAY:-}" ]; then
-    systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP 2>/dev/null || true
-    dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP 2>/dev/null || true
-fi
 EOF
 chmod 755 /usr/libexec/kineticos-export-xwayland
 
@@ -689,14 +686,11 @@ systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY 2>/dev/null || true
 # 2. Arranca Steam Gaming Mode; al darle a "Salir al escritorio" este comando termina limpiamente
 /usr/bin/gamescope-session-plus "${SESSION_ARG}" || true
 
-# 3. Limpiar variables de Gamescope y preparar DISPLAY para XWayland antes de abrir KineticWE
-unset WAYLAND_DISPLAY XAUTHORITY STEAM_GAMEPADUI GAMESCOPE_WAYLAND_DISPLAY
-export DISPLAY=:0
+# 3. Limpiar variables de Gamescope antes de abrir KineticWE
+unset DISPLAY WAYLAND_DISPLAY XAUTHORITY STEAM_GAMEPADUI GAMESCOPE_WAYLAND_DISPLAY
 export XDG_CURRENT_DESKTOP=KineticWE
 export XDG_SESSION_DESKTOP=KineticWE
-systemctl --user unset-environment WAYLAND_DISPLAY XAUTHORITY STEAM_GAMEPADUI GAMESCOPE_WAYLAND_DISPLAY 2>/dev/null || true
-systemctl --user set-environment DISPLAY=:0 2>/dev/null || true
-
+systemctl --user unset-environment DISPLAY WAYLAND_DISPLAY XAUTHORITY STEAM_GAMEPADUI GAMESCOPE_WAYLAND_DISPLAY 2>/dev/null || true
 for _ in $(seq 1 20); do
     pgrep -x gamescope >/dev/null || break
     sleep 0.1
