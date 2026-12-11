@@ -545,6 +545,13 @@ cat << 'EOF' > /etc/environment.d/10-kineticos-xwayland.conf
 DISPLAY=:0
 EOF
 
+
+if [ -n "${DISPLAY:-}" ]; then # quitar desde aquí
+    systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP 2>/dev/null || true
+    dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP 2>/dev/null || true
+fi # quitar desde aquí
+
+
 cat << 'EOF' > /usr/libexec/kineticos-export-xwayland
 #!/usr/bin/env bash
 for _ in $(seq 1 30); do
