@@ -5,20 +5,9 @@ set -ouex pipefail
 install -Dm755 /ctx/recursos/starship /usr/bin/starship
 
 # 2. Dotfiles en /etc/skel
-#DIR_DOTFILES_ORIGEN="/ctx/dotfiles"
-#if [ -d "$DIR_DOTFILES_ORIGEN" ]; then
-#    mkdir -p /etc/skel/.config/{kitty,fish,kineticwe,noctalia-kwe,luciole,gtk-3.0,gtk-4.0,qt5ct,qt6ct}
-
-
-DIR_DOTFILES_ORIGEN="/ctx/dotfiles"  # quitar de aquí
+DIR_DOTFILES_ORIGEN="/ctx/dotfiles"
 if [ -d "$DIR_DOTFILES_ORIGEN" ]; then
-    mkdir -p /etc/skel/.config/{kitty,fish,kineticwe,noctalia-kwe,luciole,gtk-3.0,gtk-4.0,qt5ct,qt6ct,xdg-desktop-portal}
-    cat << 'EOF' > /etc/skel/.config/xdg-desktop-portal/kineticwe-portals.conf
-[preferred]
-default=gtk
-EOF
-    cp /etc/skel/.config/xdg-desktop-portal/kineticwe-portals.conf /etc/skel/.config/xdg-desktop-portal/portals.conf # hasta aqui
-    
+    mkdir -p /etc/skel/.config/{kitty,fish,kineticwe,noctalia-kwe,luciole,gtk-3.0,gtk-4.0,qt5ct,qt6ct}  
     
     [ -d "$DIR_DOTFILES_ORIGEN/kitty" ] && cp -r "$DIR_DOTFILES_ORIGEN/kitty/." /etc/skel/.config/kitty/
     [ -f "$DIR_DOTFILES_ORIGEN/fish/config.fish" ] && cp "$DIR_DOTFILES_ORIGEN/fish/config.fish" /etc/skel/.config/fish/config.fish
