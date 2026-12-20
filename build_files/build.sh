@@ -76,16 +76,19 @@ if [ -n "${PAQUETES_BORRAR// /}" ]; then
 fi
 
 
-# Habilitar repo Cisco OpenH264 necesario para firefox y libheif/loupe en F45
-dnf5 config-manager setopt fedora-cisco-openh264.enabled=1 || true
-
 # 3. Instalación consolidada (paquetes + gSlapper local)
+# Habilitar fedora-cisco-openh264 para resolver libheif (loupe) y mozilla-openh264 (firefox) en Fedora 45
+dnf5 config-manager setopt fedora-cisco-openh264.enabled=1 || true
+dnf5 makecache --refresh --repo=fedora-cisco-openh264 || true
+
 PAQUETES_INSTALAR=$(grep -vE '^[[:space:]]*(#|$)' /ctx/paquetes_a_instalar.txt | tr '\n' ' ')
 if [ -n "${PAQUETES_INSTALAR// /}" ]; then
-    dnf5 -y install --allow-downgrade --allowerasing $PAQUETES_INSTALAR /ctx/recursos/gslapper.rpm
+    dnf5 -y install --allow-downgrade --allowerasing --enablerepo=fedora-cisco-openh264 \
+        openh264 mozilla-openh264 $PAQUETES_INSTALAR /ctx/recursos/gslapper.rpm
 elif [ -f /ctx/recursos/gslapper.rpm ]; then
     dnf5 -y install /ctx/recursos/gslapper.rpm
 fi
+
 
 # 4. Terminal, fuentes, temas y dotfiles
 bash /ctx/terminal.sh
