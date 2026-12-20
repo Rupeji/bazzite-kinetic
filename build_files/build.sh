@@ -75,6 +75,10 @@ if [ -n "${PAQUETES_BORRAR// /}" ]; then
     dnf5 -y remove $PAQUETES_BORRAR
 fi
 
+
+# Habilitar repo Cisco OpenH264 necesario para firefox y libheif/loupe en F45
+dnf5 config-manager setopt fedora-cisco-openh264.enabled=1 || true
+
 # 3. Instalación consolidada (paquetes + gSlapper local)
 PAQUETES_INSTALAR=$(grep -vE '^[[:space:]]*(#|$)' /ctx/paquetes_a_instalar.txt | tr '\n' ' ')
 if [ -n "${PAQUETES_INSTALAR// /}" ]; then
