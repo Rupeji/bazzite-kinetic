@@ -84,7 +84,7 @@ dnf5 makecache --refresh --repo=fedora-cisco-openh264 || true
 PAQUETES_INSTALAR=$(grep -vE '^[[:space:]]*(#|$)' /ctx/paquetes_a_instalar.txt | tr '\n' ' ')
 if [ -n "${PAQUETES_INSTALAR// /}" ]; then
     dnf5 -y install --allow-downgrade --allowerasing --enablerepo=fedora-cisco-openh264 \
-        openh264 mozilla-openh264 $PAQUETES_INSTALAR /ctx/recursos/gslapper.rpm
+        mozilla-openh264 $PAQUETES_INSTALAR /ctx/recursos/gslapper.rpm
 elif [ -f /ctx/recursos/gslapper.rpm ]; then
     dnf5 -y install /ctx/recursos/gslapper.rpm
 fi
