@@ -1,4 +1,33 @@
 [General]
-count=0
-rules=
+count=2
+rules=rule-6354762866230,rule-6770201553694
 
+[rule-6354762866230]
+Description=Abrir menus de selección de archivos
+Enabled=true
+above=true
+aboverule=2
+floating=true
+floatingrule=2
+position=2885,60
+positionrule=3
+size=945,1026
+sizerule=3
+title=Abrir archivo
+titlematch=1
+
+[rule-6770201553694]
+Description=Fedora Media Writer
+Enabled=true
+above=true
+aboverule=2
+floating=true
+floatingrule=2
+position=2560,273
+positionrule=3
+size=697,544
+sizerule=3
+title=Fedora Media Writer
+titlematch=1
+wmclass=org.fedoraproject.MediaWriter
+wmclassmatch=1
