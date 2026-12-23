@@ -1,6 +1,6 @@
 [General]
-count=2
-rules=rule-6354762866230,rule-6770201553694
+count=3
+rules=rule-6354762866230,rule-6770201553694,rule-7879078854738
 
 [rule-6354762866230]
 Description=Abrir menus de selección de archivos
@@ -9,10 +9,6 @@ above=true
 aboverule=2
 floating=true
 floatingrule=2
-position=2885,60
-positionrule=3
-size=945,1026
-sizerule=3
 title=Abrir archivo
 titlematch=1
 
@@ -23,11 +19,17 @@ above=true
 aboverule=2
 floating=true
 floatingrule=2
-position=2560,273
-positionrule=3
-size=697,544
-sizerule=3
 title=Fedora Media Writer
 titlematch=1
 wmclass=org.fedoraproject.MediaWriter
+wmclassmatch=1
+
+[rule-7879078854738]
+Description=Captura de pantalla
+Enabled=true
+above=true
+aboverule=2
+floating=true
+floatingrule=2
+wmclass=xdg-desktop-portal-gtk
 wmclassmatch=1
