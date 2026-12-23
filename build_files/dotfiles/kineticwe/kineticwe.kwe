@@ -248,7 +248,7 @@ tiles={"layoutDirection":"floating","tiles":[]}
 
 [Windows]
 DefaultDecorationPolicy=0
-DefaultInactiveOpacity=90
+DefaultInactiveOpacity=93
 DelayFocusInterval=100
 FocusPolicy=FocusFollowsMouse
 InvertScrollDesktopSwitch=true
@@ -256,6 +256,10 @@ PerOutputVirtualDesktops=true
 
 [Xwayland]
 Scale=1
+
+[org.kde.kdecoration2]
+ButtonsOnLeft=SEM
+KineticTitleFontFamily=Droid Sans
 
 [org.kde.kdecoration2]
 ButtonsOnLeft=SEM
