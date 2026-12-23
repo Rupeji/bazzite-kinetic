@@ -1,6 +1,18 @@
 [General]
-count=3
-rules=rule-6354762866230,rule-6770201553694,rule-7879078854738
+count=4
+rules=rule-6354762866230,rule-6770201553694,rule-7879078854738,rule-10795361061340
+
+[rule-10795361061340]
+Description=Ventana de archivos del Firefox
+Enabled=true
+above=true
+aboverule=2
+floating=true
+floatingrule=2
+title=Descargas - Luciole
+titlematch=1
+wmclass=dev.noctalia.luciole
+wmclassmatch=1
 
 [rule-6354762866230]
 Description=Abrir menus de selección de archivos
@@ -33,3 +45,4 @@ floating=true
 floatingrule=2
 wmclass=xdg-desktop-portal-gtk
 wmclassmatch=1
+
