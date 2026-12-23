@@ -39,7 +39,7 @@ rm -f /usr/share/homebrew.tar.zst \
       /etc/security/limits.d/30-brew-limits.conf
 
 # 2.1 Limpiezas previas y purga desde removals.yaml
-rm -f /usr/share/fish/vendor_conf.d/*motd*.fish /etc/profile.d/*motd*.sh #Quita el mensaje ese feo de Bazzite con comandos y tal
+rm -f /usr/share/fish/vendor_conf.d/bazzite-verify-image.fish /usr/share/fish/vendor_conf.d/*motd*.fish /etc/profile.d/*motd*.sh /usr/libexec/ublue-motd #Quita el mensaje ese feo de Bazzite con comandos y tal
 rm -rf /usr/share/applications/Waydroid
 rm -f /usr/share/applications/waydroid-* \
       /usr/libexec/waydroid-container-restart \
