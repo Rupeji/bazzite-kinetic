@@ -39,6 +39,7 @@ rm -f /usr/share/homebrew.tar.zst \
       /etc/security/limits.d/30-brew-limits.conf
 
 # 2.1 Limpiezas previas y purga desde removals.yaml
+rm -f /usr/share/fish/vendor_conf.d/*motd*.fish /etc/profile.d/*motd*.sh
 rm -rf /usr/share/applications/Waydroid
 rm -f /usr/share/applications/waydroid-* \
       /usr/libexec/waydroid-container-restart \
