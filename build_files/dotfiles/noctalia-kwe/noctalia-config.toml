@@ -191,8 +191,16 @@ wallpaper_scheme = "m3-tonal-spot"
     community_ids = [ "discord", "fastfetch" ]
 
         [theme.templates.user.luciole]
+        compare_to = ""
+        enabled = true
+        hook_async = true
+        index = 0
         input_path = "/home/inhumano/.config/noctalia-kwe/templates/luciole.toml"
-        output_path = "/home/inhumano/.config/luciole/colors.toml"
+        output_path = [ "/home/inhumano/.config/luciole/colors.toml" ]
+        output_path_dynamic = ""
+        post_action = ""
+        post_hook = ""
+        pre_hook = ""
 
 [wallpaper]
 directory = "/home/inhumano/Imágenes/Wallpapers"
