@@ -17,3 +17,4 @@ gvfs-smb
 loupe
 gnome-text-editor
 mediawriter
+haruna
