@@ -3,7 +3,6 @@
 # ESCRITORIO Y GREETER
 kineticwe
 kineticwe-greeter
-xdg-desktop-portal-gtk
 
 # TEMAS QT
 qt5ct
@@ -18,5 +17,4 @@ loupe
 gnome-text-editor
 mediawriter
 haruna
-socat
 cava
