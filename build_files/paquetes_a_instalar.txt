@@ -18,3 +18,4 @@ loupe
 gnome-text-editor
 mediawriter
 haruna
+socat
