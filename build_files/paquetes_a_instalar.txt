@@ -17,6 +17,6 @@ gvfs-smb
 loupe
 gnome-text-editor
 mediawriter
-haruna # Reproductor de video
-socat # Para los wallpapers de videos
-cava # Para los widgets de música
+haruna
+socat
+cava
