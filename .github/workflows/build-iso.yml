@@ -1,0 +1,92 @@
+name: Generar ISO (Titanoboa)
+
+on:
+  workflow_dispatch:
+    inputs:
+      edition:
+        description: "Edición de Bazzite KineticWE"
+        required: true
+        default: "bazzite-kinetic"
+        type: choice
+        options:
+          - bazzite-kinetic
+          - bazzite-kinetic-nvidia
+          - bazzite-kinetic-nvidia-open
+          - bazzite-kinetic-deck
+          - bazzite-kinetic-deck-nvidia
+
+jobs:
+  build-iso:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - name: Liberar espacio en el runner
+        uses: ublue-os/remove-unwanted-software@v9
+
+      - name: Mover almacenamiento de Podman y temporales a /mnt (~75 GB libres)
+        run: |
+          sudo mkdir -p /mnt/containers /mnt/var-tmp /mnt/output
+          sudo chmod 1777 /mnt/var-tmp
+
+          sudo systemctl stop podman.socket podman.service || true
+          sudo rm -rf /var/lib/containers /var/tmp
+          sudo mkdir -p /var/lib/containers /var/tmp
+          sudo mount --bind /mnt/containers /var/lib/containers
+          sudo mount --make-rshared /var/lib/containers
+          sudo mount --bind /mnt/var-tmp /var/tmp
+
+          df -h / /mnt
+
+      - name: Clonar repositorio
+        uses: actions/checkout@v7
+
+      - name: Construir imagen Live de instalador
+        run: |
+          sudo rm -rf installer/oci_payload
+          mkdir -p installer/oci_payload
+          sudo podman pull "ghcr.io/rupeji/${{ inputs.edition }}:latest"
+          printf 'FROM ghcr.io/rupeji/%s:latest\n' "${{ inputs.edition }}" | \
+            sudo podman build --squash-all -t "ghcr.io/rupeji/${{ inputs.edition }}:latest" -
+          sudo podman save --format oci-archive \
+            -o installer/oci_payload/image.tar \
+            "ghcr.io/rupeji/${{ inputs.edition }}:latest"
+
+          sudo podman build \
+            --build-arg IMAGE_URI="ghcr.io/rupeji/${{ inputs.edition }}:latest" \
+            --build-arg EDITION="${{ inputs.edition }}" \
+            --build-arg INSTALL_MODE="offline" \
+            -t "localhost/${{ inputs.edition }}-iso-prep:latest" \
+            -f installer/Containerfile \
+            installer
+          # Liberar la imagen base original y el payload temporal
+          sudo rm -rf installer/oci_payload
+          sudo podman rmi "ghcr.io/rupeji/${{ inputs.edition }}:latest" || true
+
+      - name: Generar ISO con Titanoboa
+        run: |
+          sudo mkdir -p /mnt/titanoboa
+          sudo chown "$USER:$USER" /mnt/titanoboa
+          git clone --depth 1 https://github.com/ublue-os/titanoboa.git /mnt/titanoboa
+          cd /mnt/titanoboa
+          sudo TITANOBOA_CTR_IMAGE="localhost/${{ inputs.edition }}-iso-prep:latest" \
+               TITANOBOA_OUTPUT_DIR="/mnt/output" \
+               ./main.sh
+
+          GENERATED_ISO=$(find /mnt/output -maxdepth 2 -name "*.iso" | head -n 1)
+          test -n "$GENERATED_ISO"
+          sudo mv -f "$GENERATED_ISO" "/mnt/output/${{ inputs.edition }}.iso"
+          sudo chown -R "$USER:$USER" /mnt/output
+          (cd /mnt/output && sha256sum "${{ inputs.edition }}.iso" | tee "${{ inputs.edition }}.iso-CHECKSUM")
+
+      - name: Subir ISO como Artifact descargable
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.edition }}-iso
+          path: |
+            /mnt/output/${{ inputs.edition }}.iso
+            /mnt/output/${{ inputs.edition }}.iso-CHECKSUM
+          compression-level: 0
+          retention-days: 14

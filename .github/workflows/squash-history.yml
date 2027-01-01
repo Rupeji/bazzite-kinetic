@@ -1,0 +1,31 @@
+name: Limpiar historial de Git (Squash)
+
+on:
+  workflow_dispatch: # Te crea un botón "Run workflow" en la pestaña Actions
+  schedule:
+    # Si quieres que lo haga solo el día 1 de cada mes a las 03:00 UTC, quita la '#' de la línea de abajo:
+     - cron: '0 3 1 * *'
+
+jobs:
+  squash:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Clonar el estado actual del repositorio
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Comprimir el historial en un único commit
+        run: |
+          BRANCH="${{ github.ref_name }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git checkout --orphan clean-history
+          git add -A
+          git commit -m "🧹 chore: squash del historial para mantener el repo ligero"
+          git push --force origin "HEAD:refs/heads/${BRANCH}"

@@ -1,0 +1,17 @@
+ARG IMAGE_URI=ghcr.io/rupeji/bazzite-kinetic:latest
+ARG EDITION=bazzite-kinetic
+ARG INSTALL_MODE=online
+
+FROM ${IMAGE_URI}
+ARG IMAGE_URI
+ARG EDITION
+ARG INSTALL_MODE
+
+COPY --chmod=755 prep_live.sh /tmp/prep_live.sh
+RUN bash /tmp/prep_live.sh "${IMAGE_URI}" "${EDITION}" "${INSTALL_MODE}" && rm -f /tmp/prep_live.sh
+
+RUN --mount=type=bind,source=oci_payload,target=/tmp/oci_payload \
+    if [ "${INSTALL_MODE}" = "offline" ] && [ -f /tmp/oci_payload/image.tar ]; then \
+        podman load -i /tmp/oci_payload/image.tar && \
+        podman images; \
+    fi

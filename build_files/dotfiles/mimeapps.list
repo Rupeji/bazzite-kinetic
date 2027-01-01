@@ -1,0 +1,23 @@
+[Added Associations]
+text/x-shellscript=org.gnome.TextEditor.desktop;
+
+[Default Applications]
+application/gzip=dev.noctalia.luciole.desktop
+application/x-7z-compressed=dev.noctalia.luciole.desktop
+application/x-tar=dev.noctalia.luciole.desktop
+application/zip=dev.noctalia.luciole.desktop
+image/bmp=org.gnome.Loupe.desktop
+image/gif=org.gnome.Loupe.desktop
+image/jpeg=org.gnome.Loupe.desktop
+image/png=org.gnome.Loupe.desktop
+image/webp=org.gnome.Loupe.desktop
+inode/directory=dev.noctalia.luciole.desktop
+text/plain=org.gnome.TextEditor.desktop
+text/x-shellscript=org.gnome.TextEditor.desktop
+video/mp4=org.kde.haruna.desktop
+video/ogg=org.kde.haruna.desktop
+video/webm=org.kde.haruna.desktop
+video/x-matroska=org.kde.haruna.desktop
+x-scheme-handler/http=org.mozilla.firefox.desktop
+x-scheme-handler/https=org.mozilla.firefox.desktop
+
